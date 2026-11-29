@@ -17,7 +17,6 @@ import org.apache.pekko
 import pekko.annotation.InternalApi
 import pekko.stream.connectors.elasticsearch.Operation._
 import pekko.stream.connectors.elasticsearch.{ MessageWriter, WriteMessage }
-import spray.json._
 
 /**
  * Internal API.
@@ -33,34 +32,34 @@ private[impl] final class RestBulkApiV5[T, C](indexName: String,
     messageWriter: MessageWriter[T])
     extends RestBulkApi[T, C] {
 
-  private lazy val typeNameTuple = "_type" -> JsString(typeName)
+  private lazy val typeNameTuple = "_type" -> (typeName: Any)
 
   def toJson(messages: Seq[WriteMessage[T, C]]): String =
     messages
       .map { message =>
         val sharedFields = constructSharedFields(message)
-        val tuple: (String, JsObject) = message.operation match {
+        val tuple: (String, Seq[(String, Any)]) = message.operation match {
           case Index =>
             val fields = Seq(
               optionalNumber("_version", message.version),
               optionalString("version_type", versionType),
               optionalString("_id", message.id)).flatten
-            "index" -> JsObject(sharedFields ++ fields: _*)
-          case Create          => "create" -> JsObject(sharedFields ++ optionalString("_id", message.id): _*)
+            "index" -> (sharedFields ++ fields)
+          case Create          => "create" -> (sharedFields ++ optionalString("_id", message.id))
           case Update | Upsert =>
-            val fields = ("_id" -> JsString(message.id.get)) +: Seq(
+            val fields = ("_id" -> (message.id.get: Any)) +: Seq(
               optionalNumber("_version", message.version),
               optionalString("version_type", versionType)).flatten
-            "update" -> JsObject(sharedFields ++ fields: _*)
+            "update" -> (sharedFields ++ fields)
           case Delete =>
-            val fields = ("_id" -> JsString(message.id.get)) +: Seq(
+            val fields = ("_id" -> (message.id.get: Any)) +: Seq(
               optionalNumber("_version", message.version),
               optionalString("version_type", versionType)).flatten
-            "delete" -> JsObject(sharedFields ++ fields: _*)
-          case Nop => "" -> JsObject()
+            "delete" -> (sharedFields ++ fields)
+          case Nop => "" -> Seq.empty
         }
         if (tuple._1.nonEmpty)
-          JsObject(tuple).compactPrint + messageToJson(message, message.source.fold("")(messageWriter.convert))
+          s"${actionLine(tuple._1, tuple._2)}${messageToJson(message, message.source.fold("")(messageWriter.convert))}"
         else
           ""
       }
@@ -69,13 +68,13 @@ private[impl] final class RestBulkApiV5[T, C](indexName: String,
       case x   => x.mkString("", "\n", "\n")
     }
 
-  override def constructSharedFields(message: WriteMessage[T, C]): Seq[(String, JsString)] = {
+  override def constructSharedFields(message: WriteMessage[T, C]): Seq[(String, Any)] = {
     val operationFields = if (allowExplicitIndex) {
-      Seq("_index" -> JsString(message.indexName.getOrElse(indexName)), typeNameTuple)
+      Seq("_index" -> message.indexName.getOrElse(indexName), typeNameTuple)
     } else {
       Seq(typeNameTuple)
     }
 
-    operationFields ++ message.customMetadata.map { case (field, value) => field -> JsString(value) }
+    operationFields ++ message.customMetadata.map { case (field, value) => field -> (value: Any) }
   }
 }

@@ -15,11 +15,16 @@ package org.apache.pekko.stream.connectors.googlecloud.bigquery.model
 
 import org.apache.pekko
 import pekko.stream.connectors.google.scaladsl.Paginated
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRestJsonProtocol._
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.{ BigQueryRootJsonReader, BigQueryRootJsonWriter }
+import RestJsonCodecs._
+import pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.{
+  BigQueryRootCodecs,
+  BigQueryRootJsonReader,
+  BigQueryRootJsonWriter
+}
 import com.fasterxml.jackson.annotation.JsonInclude.Include
 import com.fasterxml.jackson.annotation._
-import spray.json.{ JsonFormat, RootJsonFormat, RootJsonReader, RootJsonWriter }
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 
 import java.{ lang, util }
 import scala.annotation.nowarn
@@ -80,10 +85,11 @@ object TableDataListResponse {
   def create[T](totalRows: Long, pageToken: util.Optional[String], rows: util.Optional[util.List[T]]) =
     TableDataListResponse(totalRows, pageToken.toScala, rows.toScala.map(_.asScala.toList))
 
-  implicit def reader[T <: AnyRef](
-      implicit reader: BigQueryRootJsonReader[T]): RootJsonReader[TableDataListResponse[T]] = {
-    implicit val format: JsonFormat[T] = lift(reader)
-    jsonFormat3(TableDataListResponse[T])
+  implicit def reader[T](
+      implicit reader: BigQueryRootJsonReader[T]): JsonValueCodec[TableDataListResponse[T]] = {
+    implicit val rowCodec: JsonValueCodec[T] = BigQueryRootCodecs.reading(reader)
+    JsonCodecMaker.make[TableDataListResponse[T]](
+      CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
   }
   implicit val paginated: Paginated[TableDataListResponse[Any]] = _.pageToken
 }
@@ -164,10 +170,10 @@ object TableDataInsertAllRequest {
       rows.asScala.toList)
 
   implicit def writer[T](
-      implicit writer: BigQueryRootJsonWriter[T]): RootJsonWriter[TableDataInsertAllRequest[T]] = {
-    implicit val format: RootJsonFormat[T] = lift(writer)
-    implicit val rowFormat: RootJsonFormat[Row[T]] = jsonFormat2(Row[T])
-    jsonFormat4(TableDataInsertAllRequest[T])
+      implicit writer: BigQueryRootJsonWriter[T]): JsonValueCodec[TableDataInsertAllRequest[T]] = {
+    implicit val rowCodec: JsonValueCodec[T] = BigQueryRootCodecs.writing(writer)
+    JsonCodecMaker.make[TableDataInsertAllRequest[T]](
+      CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
   }
 }
 
@@ -231,8 +237,8 @@ object TableDataInsertAllResponse {
   def create(insertErrors: util.Optional[util.List[InsertError]]) =
     TableDataInsertAllResponse(insertErrors.toScala.map(_.asScala.toList))
 
-  implicit val format: RootJsonFormat[TableDataInsertAllResponse] =
-    jsonFormat1(apply)
+  implicit val format: JsonValueCodec[TableDataInsertAllResponse] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -261,5 +267,6 @@ object InsertError {
   def create(index: Int, errors: util.Optional[util.List[ErrorProto]]) =
     InsertError(index, errors.toScala.map(_.asScala.toList))
 
-  implicit val format: JsonFormat[InsertError] = jsonFormat2(apply)
+  implicit val format: JsonValueCodec[InsertError] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }

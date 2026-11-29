@@ -37,9 +37,6 @@ Apache Pekko Connectors Google Cloud BigQuery is marked as "API may change". Ple
   group3=org.apache.pekko
   artifact3=pekko-http_$scala.binary.version$
   version3=PekkoHttpVersion
-  group4=org.apache.pekko
-  artifact4=pekko-http-spray-json_$scala.binary.version$
-  version4=PekkoHttpVersion
 }
 
 To use the [Jackson JSON library](https://github.com/FasterXML/jackson) for marshalling you must also add the Apache Pekko HTTP module for Jackson support.
@@ -82,8 +79,9 @@ Java
 : @@snip [snip](/google-cloud-bigquery/src/test/java/docs/javadsl/BigQueryDoc.java) { #setup }
 
 @scala[
-  To enable automatic support for (un)marshalling `User` and `Address` as BigQuery table rows and query results we create implicit @scaladoc[BigQueryRootJsonFormat[T]](org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRootJsonFormat) instances.
-  The `bigQueryJsonFormatN` methods are imported from @scaladoc[BigQueryJsonProtocol](org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryJsonProtocol$), analogous to Spray’s @scaladoc[DefaultJsonProtocol](spray.json.DefaultJsonProtocol).
+  To enable automatic support for (un)marshalling `User` and `Address` as BigQuery table rows and query results we create implicit @scaladoc[BigQueryRootJsonFormat[T]](org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.BigQueryRootJsonFormat) instances.
+  The `bigQueryJsonFormatN` methods are imported from @scaladoc[BigQueryJsonProtocol](org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.BigQueryJsonProtocol$).
+  The formats read and write JSON with [jsoniter-scala](https://github.com/plokhotnyuk/jsoniter-scala), and the (un)marshallers come from `JsoniterScalaSupport` of [pekko-http-jsoniter-scala](https://github.com/pjfanning/pekko-http-json).
 ]
 @java[
   To enable support for (un)marshalling `User` and `Address` as BigQuery table rows and query results we use Jackson’s @javadoc[@JsonCreator](com.fasterxml.jackson.annotation.JsonCreator) and @javadoc[@JsonProperty](com.fasterxml.jackson.annotation.JsonProperty) annotations.
@@ -95,7 +93,7 @@ Java
 
 You can run a SQL query and stream the unmarshalled results with the @scala[@apidoc[BigQuery.query[Out]](BigQuery$)] @java[@apidoc[BigQuery.<Out>query](BigQuery$)] method.
 @scala[
-  The output type `Out` can be a tuple or any user-defined class for which an implicit @scaladoc[BigQueryRootJsonFormat[Out]](org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRootJsonFormat) is available.
+  The output type `Out` can be a tuple or any user-defined class for which an implicit @scaladoc[BigQueryRootJsonFormat[Out]](org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.BigQueryRootJsonFormat) is available.
   Note that the order and presence of fields in `Out` must strictly match your SQL query.
 ]
 @java[To create the unmarshaller, use the @scaladoc[BigQueryMarshallers.<Out>queryResponseUnmarshaller](org.apache.pekko.stream.connectors.googlecloud.bigquery.javadsl.jackson.BigQueryMarshallers$) method.]

@@ -194,7 +194,8 @@ object Dependencies {
   val Elasticsearch = Seq(
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
+      "com.github.plokhotnyuk.jsoniter-scala" %% "jsoniter-scala-core" % JsoniterScalaVersion,
+      "com.github.plokhotnyuk.jsoniter-scala" %% "jsoniter-scala-macros" % JsoniterScalaVersion % Provided,
       "org.slf4j" % "jcl-over-slf4j" % Slf4jVersion % Test) ++ JacksonDatabindDependencies)
 
   val File = Seq(
@@ -264,10 +265,8 @@ object Dependencies {
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
       "org.apache.pekko" %% "pekko-http-jackson" % PekkoHttpVersion % Provided,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
-      "io.spray" %% "spray-json" % "1.3.6",
       "com.fasterxml.jackson.datatype" % "jackson-datatype-jsr310" % JacksonVersion % Test,
-      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ JacksonDatabindDependencies ++ Mockito)
+      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ JsoniterScala ++ JacksonDatabindDependencies ++ Mockito)
 
   val ArrowVersion = "20.0.0"
   val GoogleBigQueryStorage = Seq(

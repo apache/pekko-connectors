@@ -79,7 +79,7 @@ Java
 ### With typed source
 
 Use `ElasticsearchSource.typed` and `ElasticsearchSink.create` to create source and sink.
-@scala[The data is converted to and from JSON by Spray JSON.]
+@scala[The data is converted to and from JSON by a [jsoniter-scala](https://github.com/plokhotnyuk/jsoniter-scala) `JsonValueCodec`, which is typically derived with `JsonCodecMaker.make` of the `jsoniter-scala-macros` module.]
 @java[The data is converted to and from JSON by Jackson's ObjectMapper.]
 
 Scala
@@ -91,6 +91,7 @@ Java
 ### With JSON source
 
 Use `ElasticsearchSource.create` and `ElasticsearchSink.create` to create source and sink.
+@scala[The source emits each document as the JSON text that was stored.]
 
 Scala
 : @@snip [snip](/elasticsearch/src/test/scala/docs/scaladsl/OpensearchSpec.scala) { #run-jsobject }

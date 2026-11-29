@@ -11,11 +11,11 @@
  * Copyright (C) since 2016 Lightbend Inc. <https://www.lightbend.com>
  */
 
-package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray
+package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
-import spray.json.{ JsonParser, ParserInput }
+import com.github.plokhotnyuk.jsoniter_scala.core.{ readFromString, writeToString, JsonReaderException }
 
 class BigQueryJsonProtocolSpec extends BigQueryJsonProtocol with AnyWordSpecLike with Matchers {
 
@@ -62,12 +62,50 @@ class BigQueryJsonProtocolSpec extends BigQueryJsonProtocol with AnyWordSpecLike
   implicit val addressFormat: BigQueryRootJsonFormat[Address] = bigQueryJsonFormat2(Address.apply)
   implicit val recordFormat: BigQueryRootJsonFormat[Record] = bigQueryJsonFormat2(Record.apply)
 
+  case class Cells(int: Int, long: Long, big: BigDecimal, flag: Boolean, text: Option[String], numbers: List[Int])
+
+  implicit val cellsFormat: BigQueryRootJsonFormat[Cells] = bigQueryJsonFormat6(Cells.apply)
+
+  private def read[T](json: String)(implicit reader: BigQueryRootJsonReader[T]): T =
+    readFromString(json)(BigQueryRootCodecs.reading(reader))
+
+  private def write[T](row: T)(implicit writer: BigQueryRootJsonWriter[T]): String =
+    writeToString(row)(BigQueryRootCodecs.writing(writer))
+
   "BigQueryJsonProtocol" should {
 
     "parse nested case classes" in {
-      recordFormat.read(JsonParser(ParserInput(json))) shouldEqual Record(Some("Peter"),
+      read[Record](json) shouldEqual Record(Some("Peter"),
         Seq(Address(Some("street1"), Some("city1")),
           Address(Some("street2"), Some("city2"))))
+    }
+
+    "parse cells that are sent as strings, and skip what it does not know" in {
+      val row =
+        """{"kind":"row","f":[{"v":"1"},{"v":"9007199254740993"},{"v":"1.5"},{"v":"true"},{"v":null},
+          |{"x":{"y":[1]},"v":[{"v":"2"},{"v":3}]},{"v":"extra"}]}""".stripMargin
+      read[Cells](row) shouldEqual Cells(1, 9007199254740993L, BigDecimal("1.5"), flag = true, None, List(2, 3))
+    }
+
+    "parse a tuple" in {
+      read[(String, Option[Int])]("""{"f":[{"v":"a"},{"v":"1"}]}""") shouldEqual (("a", Some(1)))
+    }
+
+    "name the member that a row does not have" in {
+      (the[JsonReaderException] thrownBy read[Address]("""{"f":[{"v":"street"}]}""")).getMessage should include(
+        "Object is missing required member 'city'")
+    }
+
+    "refuse a cell of another type" in {
+      a[JsonReaderException] should be thrownBy read[Cells](
+        """{"f":[{"v":"one"},{"v":"2"},{"v":"1.5"},{"v":"true"},{"v":null},{"v":[]}]}""")
+    }
+
+    "write a row as a JSON object, with its fields in alphabetical order and without those that are not set" in {
+      write(Cells(1, 9007199254740993L, BigDecimal("1.5"), flag = false, None, List(2, 3))) shouldEqual
+      """{"big":"1.5","flag":false,"int":1,"long":"9007199254740993","numbers":[2,3]}"""
+      write(Record(Some("Peter"), Seq(Address(Some("street1"), None)))) shouldEqual
+      """{"addresses":[{"street":"street1"}],"name":"Peter"}"""
     }
 
   }

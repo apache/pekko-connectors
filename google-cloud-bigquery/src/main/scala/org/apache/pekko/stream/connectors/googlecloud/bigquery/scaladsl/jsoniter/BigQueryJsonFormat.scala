@@ -11,43 +11,47 @@
  * Copyright (C) since 2016 Lightbend Inc. <https://www.lightbend.com>
  */
 
-package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray
+package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter
 
-import spray.json.{ JsonFormat, JsonReader, JsonWriter, RootJsonWriter }
+import com.github.plokhotnyuk.jsoniter_scala.core.{ JsonReader, JsonWriter }
 
 import scala.annotation.implicitNotFound
 
 /**
- * A special JsonReader capable of reading a cell from a BigQuery table.
+ * Reads a cell of a BigQuery table from JSON.
  */
 @implicitNotFound(msg = "Cannot find BigQueryJsonReader or BigQueryJsonFormat type class for ${T}")
-trait BigQueryJsonReader[T] extends JsonReader[T]
+trait BigQueryJsonReader[T] {
+  def read(in: JsonReader): T
+}
 
 /**
- * A special JsonWriter capable of writing a cell to a BigQuery table.
+ * Writes a cell of a BigQuery table as JSON.
  */
 @implicitNotFound(msg = "Cannot find BigQueryJsonWriter or BigQueryJsonFormat type class for ${T}")
-trait BigQueryJsonWriter[T] extends JsonWriter[T]
+trait BigQueryJsonWriter[T] {
+  def write(x: T, out: JsonWriter): Unit
+}
 
 /**
- * A special JsonFormat signaling that the format reads and writes cells of BigQuery tables.
+ * Reads and writes cells of BigQuery tables.
  */
-trait BigQueryJsonFormat[T] extends JsonFormat[T] with BigQueryJsonReader[T] with BigQueryJsonWriter[T]
+trait BigQueryJsonFormat[T] extends BigQueryJsonReader[T] with BigQueryJsonWriter[T]
 
 /**
- * A special JsonReader capable of reading a row from a BigQuery table.
+ * A special BigQueryJsonReader capable of reading a row from a BigQuery table.
  */
 @implicitNotFound(msg = "Cannot find BigQueryRootJsonReader or BigQueryRootJsonFormat type class for ${T}")
 trait BigQueryRootJsonReader[T] extends BigQueryJsonReader[T]
 
 /**
- * A special JsonWriter capable of writing a row to a BigQuery table.
+ * A special BigQueryJsonWriter capable of writing a row to a BigQuery table.
  */
 @implicitNotFound(msg = "Cannot find BigQueryRootJsonWriter or BigQueryRootJsonFormat type class for ${T}")
-trait BigQueryRootJsonWriter[T] extends BigQueryJsonWriter[T] with RootJsonWriter[T]
+trait BigQueryRootJsonWriter[T] extends BigQueryJsonWriter[T]
 
 /**
- * A special JsonFormat signaling that the format produces a row of BigQuery table.
+ * A special BigQueryJsonFormat signaling that the format produces a row of BigQuery table.
  */
 trait BigQueryRootJsonFormat[T]
     extends BigQueryJsonFormat[T]

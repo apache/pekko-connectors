@@ -13,10 +13,10 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport
 import org.apache.pekko
 import pekko.actor.ActorSystem
 import pekko.NotUsed
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport
 import pekko.http.scaladsl.marshalling.{ Marshal, ToEntityMarshaller }
 import pekko.http.scaladsl.model.HttpMethods.POST
 import pekko.http.scaladsl.model.Uri.Query
@@ -126,7 +126,7 @@ private[scaladsl] trait BigQueryTableData { this: BigQueryRest =>
     Flow
       .fromMaterializer { (mat, attr) =>
         import BigQueryException._
-        import SprayJsonSupport._
+        import JsoniterScalaSupport._
         implicit val system: ActorSystem = mat.system
         implicit val ec = ExecutionContext.parasitic
         implicit val settings: GoogleSettings = GoogleAttributes.resolveSettings(mat, attr)

@@ -11,23 +11,26 @@
  * Copyright (C) since 2016 Lightbend Inc. <https://www.lightbend.com>
  */
 
-package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray
+package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter
 
-import spray.json._
+import com.github.plokhotnyuk.jsoniter_scala.core.{ JsonReader, JsonWriter }
 
 import scala.reflect.ClassTag
 
 trait BigQueryCollectionFormats {
 
+  private def writeCells[T](cells: Iterable[T], out: JsonWriter)(implicit writer: BigQueryJsonWriter[T]): Unit = {
+    out.writeArrayStart()
+    cells.foreach(writer.write(_, out))
+    out.writeArrayEnd()
+  }
+
   /**
    * Supplies the BigQueryJsonFormat for Lists.
    */
   implicit def listFormat[T: BigQueryJsonFormat]: BigQueryJsonFormat[List[T]] = new BigQueryJsonFormat[List[T]] {
-    def write(list: List[T]) = JsArray(list.map(_.toJson).toVector)
-    def read(value: JsValue): List[T] = value match {
-      case JsArray(elements) => elements.iterator.map(_.asJsObject.fields("v").convertTo[T]).toList
-      case x                 => deserializationError("Expected List as JsArray, but got " + x)
-    }
+    def write(list: List[T], out: JsonWriter): Unit = writeCells(list, out)
+    def read(in: JsonReader): List[T] = BigQueryCells.readCells[T](in).toList
   }
 
   /**
@@ -35,11 +38,8 @@ trait BigQueryCollectionFormats {
    */
   implicit def arrayFormat[T: BigQueryJsonFormat: ClassTag]: BigQueryJsonFormat[Array[T]] =
     new BigQueryJsonFormat[Array[T]] {
-      def write(array: Array[T]) = JsArray(array.map(_.toJson).toVector)
-      def read(value: JsValue) = value match {
-        case JsArray(elements) => elements.map(_.asJsObject.fields("v").convertTo[T]).toArray[T]
-        case x                 => deserializationError("Expected Array as JsArray, but got " + x)
-      }
+      def write(array: Array[T], out: JsonWriter): Unit = writeCells(array, out)
+      def read(in: JsonReader): Array[T] = BigQueryCells.readCells[T](in).toArray[T]
     }
 
   import collection.{ immutable => imm }
@@ -71,10 +71,7 @@ trait BigQueryCollectionFormats {
    */
   def viaSeq[I <: Iterable[T], T: BigQueryJsonFormat](f: imm.Seq[T] => I): BigQueryJsonFormat[I] =
     new BigQueryJsonFormat[I] {
-      def write(iterable: I) = JsArray(iterable.map(_.toJson).toVector)
-      def read(value: JsValue) = value match {
-        case JsArray(elements) => f(elements.map(_.asJsObject.fields("v").convertTo[T]))
-        case x                 => deserializationError("Expected Collection as JsArray, but got " + x)
-      }
+      def write(iterable: I, out: JsonWriter): Unit = writeCells(iterable, out)
+      def read(in: JsonReader): I = f(BigQueryCells.readCells[T](in))
     }
 }

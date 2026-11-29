@@ -15,9 +15,9 @@ package org.apache.pekko.stream.connectors.googlecloud.bigquery.model
 
 import org.apache.pekko
 import pekko.stream.connectors.google.scaladsl.Paginated
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRestJsonProtocol._
 
-import spray.json.{ JsonFormat, RootJsonFormat }
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 
 import java.util
 import scala.jdk.CollectionConverters._
@@ -77,7 +77,8 @@ object Dataset {
       location: util.Optional[String]) =
     Dataset(datasetReference, friendlyName.toScala, labels.toScala.map(_.asScala.toMap), location.toScala)
 
-  implicit val format: RootJsonFormat[Dataset] = jsonFormat4(apply)
+  implicit val format: JsonValueCodec[Dataset] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -116,7 +117,8 @@ object DatasetReference {
   def create(datasetId: util.Optional[String], projectId: util.Optional[String]) =
     DatasetReference(datasetId.toScala, projectId.toScala)
 
-  implicit val format: JsonFormat[DatasetReference] = jsonFormat2(apply)
+  implicit val format: JsonValueCodec[DatasetReference] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -155,6 +157,7 @@ object DatasetListResponse {
   def create(nextPageToken: util.Optional[String], datasets: util.Optional[util.List[Dataset]]) =
     DatasetListResponse(nextPageToken.toScala, datasets.toScala.map(_.asScala.toList))
 
-  implicit val format: RootJsonFormat[DatasetListResponse] = jsonFormat2(apply)
+  implicit val format: JsonValueCodec[DatasetListResponse] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
   implicit val paginated: Paginated[DatasetListResponse] = _.nextPageToken
 }
