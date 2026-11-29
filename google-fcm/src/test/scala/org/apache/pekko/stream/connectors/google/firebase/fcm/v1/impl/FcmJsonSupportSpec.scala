@@ -90,10 +90,8 @@ class FcmJsonSupportSpec extends AnyWordSpec with Matchers {
     }
 
     "read back the message that it wrote" in {
-      // the JSON that is given as text comes back without the whitespace between its tokens
-      val expected = message.copy(webpush =
-        message.webpush.map(_.copy(notification = Some("""{"title":"web","actions":[{"action":"open"}]}"""))))
-      readFromString[FcmSend](messageJson) shouldBe FcmSend(validate_only = true, expected)
+      // the JSON that is given as text comes back as it was written, whitespace included
+      readFromString[FcmSend](messageJson) shouldBe FcmSend(validate_only = true, message)
     }
 
     "tell the kinds of FCM options apart by their fields" in {
@@ -121,7 +119,7 @@ class FcmJsonSupportSpec extends AnyWordSpec with Matchers {
       a[JsonReaderException] should be thrownBy readFromString[FcmSuccessResponse]("""{"other": 1}""")
     }
 
-    "keep an error response as compact JSON" in {
+    "keep an error response as the text that was sent" in {
       val json =
         """{
           |  "error": {
@@ -130,9 +128,7 @@ class FcmJsonSupportSpec extends AnyWordSpec with Matchers {
           |    "details": [ { "errorCode": "INVALID_ARGUMENT", "quote": "a \" b" } ]
           |  }
           |}""".stripMargin
-      readFromString[FcmErrorResponse](json) shouldBe FcmErrorResponse(
-        """{"error":{"code":400,"message":"The registration token is not a valid FCM registration token",""" +
-        """"details":[{"errorCode":"INVALID_ARGUMENT","quote":"a \" b"}]}}""")
+      readFromString[FcmErrorResponse](json) shouldBe FcmErrorResponse(json)
     }
   }
 }

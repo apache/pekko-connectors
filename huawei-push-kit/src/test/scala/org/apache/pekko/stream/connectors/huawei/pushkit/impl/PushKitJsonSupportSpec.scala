@@ -111,11 +111,8 @@ class PushKitJsonSupportSpec
     }
 
     "read back the message that it wrote" in {
-      // the JSON that is given as text comes back without the whitespace between its tokens
-      val expected = message.copy(android = message.android.map(android =>
-        android.copy(notification =
-          android.notification.map(_.copy(multi_lang_key = Some("""{"title_key":{"en":"Hello"}}"""))))))
-      readFromString[PushKitSend](messageJson) shouldBe PushKitSend(validate_only = true, expected)
+      // the JSON that is given as text comes back as it was written, whitespace included
+      readFromString[PushKitSend](messageJson) shouldBe PushKitSend(validate_only = true, message)
     }
 
     "refuse to write a payload that is not JSON" in {
@@ -131,15 +128,14 @@ class PushKitJsonSupportSpec
       a[JsonReaderException] should be thrownBy readFromString[PushKitResponse]("""{"requestId":"1357"}""")
     }
 
-    "keep an error response as compact JSON" in {
+    "keep an error response as the text that was sent" in {
       val json =
         """{
           |  "code": "80100003",
           |  "msg": "Illegal payload: \" {",
           |  "requestId": "1357"
           |}""".stripMargin
-      readFromString[ErrorResponse](json) shouldBe ErrorResponse(
-        """{"code":"80100003","msg":"Illegal payload: \" {","requestId":"1357"}""")
+      readFromString[ErrorResponse](json) shouldBe ErrorResponse(json)
     }
 
     "read an access token response" in {

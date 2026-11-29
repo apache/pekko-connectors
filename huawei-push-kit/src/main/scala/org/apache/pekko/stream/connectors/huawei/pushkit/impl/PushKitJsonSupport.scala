@@ -47,7 +47,7 @@ private[pushkit] object PushKitJsonSupport extends JsoniterScalaSupport {
   }
 
   private implicit val rawJsonFormat: JsonValueCodec[RawJson] = new JsonValueCodec[RawJson] {
-    override def decodeValue(in: JsonReader, default: RawJson): RawJson = RawJson(compact(in.readRawValAsBytes()))
+    override def decodeValue(in: JsonReader, default: RawJson): RawJson = RawJson(text(in.readRawValAsBytes()))
     override def encodeValue(x: RawJson, out: JsonWriter): Unit = {
       val bytes = x.json.getBytes(StandardCharsets.UTF_8)
       // fails unless the text is JSON, so that it cannot break the JSON that it is written into
@@ -57,27 +57,7 @@ private[pushkit] object PushKitJsonSupport extends JsoniterScalaSupport {
     override def nullValue: RawJson = null
   }
 
-  /** The JSON without the whitespace between its tokens. */
-  private def compact(json: Array[Byte]): String = {
-    val out = new java.io.ByteArrayOutputStream(json.length)
-    var inString = false
-    var escaped = false
-    var i = 0
-    while (i < json.length) {
-      val b = json(i)
-      if (inString) {
-        out.write(b.toInt)
-        if (escaped) escaped = false
-        else if (b == '\\') escaped = true
-        else if (b == '"') inString = false
-      } else if (b == '"') {
-        inString = true
-        out.write(b.toInt)
-      } else if (b != ' ' && b != '\n' && b != '\r' && b != '\t') out.write(b.toInt)
-      i += 1
-    }
-    new String(out.toByteArray, StandardCharsets.UTF_8)
-  }
+  private def text(json: Array[Byte]): String = new String(json, StandardCharsets.UTF_8)
 
   /** A codec for a type that is written as the fields of a `J`. */
   private def mapped[A <: AnyRef, J](codec: JsonValueCodec[J])(read: J => A, write: A => J): JsonValueCodec[A] =
@@ -109,10 +89,10 @@ private[pushkit] object PushKitJsonSupport extends JsoniterScalaSupport {
       json => PushKitResponse(json.code, json.msg, json.requestId.orNull),
       response => PushKitResponseJson(response.code, response.msg, Option(response.requestId)))
 
-  /** The whole of the response is kept as the error. */
+  /** The whole of the response is kept as the error, as the text that was sent. */
   implicit val ErrorResponseJsonFormat: JsonValueCodec[ErrorResponse] = new JsonValueCodec[ErrorResponse] {
     override def decodeValue(in: JsonReader, default: ErrorResponse): ErrorResponse =
-      ErrorResponse(compact(in.readRawValAsBytes()))
+      ErrorResponse(text(in.readRawValAsBytes()))
     override def encodeValue(x: ErrorResponse, out: JsonWriter): Unit =
       rawJsonFormat.encodeValue(RawJson(x.rawError), out)
     override def nullValue: ErrorResponse = null
