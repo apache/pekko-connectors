@@ -102,6 +102,14 @@ class BigQueryJsonProtocolSpec extends BigQueryJsonProtocol with AnyWordSpecLike
       a[JsonReaderException] should be thrownBy read[Tuple1[Double]]("""{"f":[{"v":"abc"}]}""")
     }
 
+    "parse a Float as the nearest Float, rather than as the Float nearest to the nearest Double" in {
+      // just under half way between two Floats: as a Double it is exactly half way, which rounds up
+      val nearest = java.lang.Float.intBitsToFloat(0x3F800001)
+      read[Tuple1[Float]]("""{"f":[{"v":"1.00000017881393432617187499"}]}""") shouldEqual Tuple1(nearest)
+      read[Tuple1[Float]]("""{"f":[{"v":1.00000017881393432617187499}]}""") shouldEqual Tuple1(nearest)
+      ("1.00000017881393432617187499".toDouble.toFloat should not).equal(nearest)
+    }
+
     "parse a tuple" in {
       read[(String, Option[Int])]("""{"f":[{"v":"a"},{"v":"1"}]}""") shouldEqual (("a", Some(1)))
     }

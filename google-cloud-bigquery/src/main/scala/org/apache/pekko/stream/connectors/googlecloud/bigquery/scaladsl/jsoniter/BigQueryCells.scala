@@ -90,6 +90,24 @@ private[jsoniter] object BigQueryCells {
       }
     } else in.readDouble()
 
+  /**
+   * As `readDouble`, but read as a `Float` from the start: a number that is rounded to a `Double` and then
+   * to a `Float` is not always the `Float` that is nearest to it.
+   */
+  def readFloat(in: JsonReader, expected: String): Float =
+    if (isString(in)) {
+      in.setMark()
+      try {
+        val x = in.readStringAsFloat()
+        in.resetMark()
+        x
+      } catch {
+        case _: JsonReaderException =>
+          in.rollbackToMark()
+          readNumber(in, expected).floatValue
+      }
+    } else in.readFloat()
+
   def readString(in: JsonReader, expected: String): String =
     if (isString(in)) in.readString(null) else in.decodeError(s"Expected $expected as string")
 

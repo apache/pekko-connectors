@@ -38,7 +38,7 @@ trait BigQueryBasicFormats {
 
   implicit object FloatJsonFormat extends BigQueryJsonFormat[Float] {
     def write(x: Float, out: JsonWriter): Unit = out.writeVal(x)
-    def read(in: JsonReader): Float = readDouble(in, "Float").toFloat
+    def read(in: JsonReader): Float = readFloat(in, "Float")
   }
 
   implicit object DoubleJsonFormat extends BigQueryJsonFormat[Double] {

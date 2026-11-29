@@ -42,7 +42,7 @@ class ElasticsearchJsonSpec extends AnyWordSpec with Matchers {
   "singleLine" should {
     "leave a document that is on one line as it is" in {
       val json = """{"title": "a\nb", "price": 10}"""
-      ElasticsearchJson.singleLine(json) should be theSameInstanceAs json
+      (ElasticsearchJson.singleLine(json) should be).theSameInstanceAs(json)
     }
 
     "take the line breaks out of a document" in {
