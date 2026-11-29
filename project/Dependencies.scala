@@ -35,7 +35,6 @@ object Dependencies {
   // Sync with plugins.sbt
   val PekkoGrpcBinaryVersion = "2.0"
   val PekkoHttpVersion = PekkoHttpDependency.version
-  val PekkoStreamsCirceVersion = "2.0.0-M1"
   val PekkoHttpBinaryVersion = PekkoHttpDependency.default.link
   val ScalaTestVersion = "3.2.20"
   val TestContainersScalaTestVersion = "0.44.1"
@@ -178,7 +177,7 @@ object Dependencies {
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-slf4j" % PekkoVersion,
       "org.apache.pekko" %% "pekko-stream-testkit" % PekkoVersion % Test,
-      "org.apache.pekko" %% "pekko-connectors-kafka" % "2.0.0-M1" % Test,
+      "org.apache.pekko" %% "pekko-connectors-kafka" % "2.0.0" % Test,
       "junit" % "junit" % "4.13.2" % Test,
       "org.junit.jupiter" % "junit-jupiter-api" % JupiterKeys.junitJupiterVersion.value % Test,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test))
