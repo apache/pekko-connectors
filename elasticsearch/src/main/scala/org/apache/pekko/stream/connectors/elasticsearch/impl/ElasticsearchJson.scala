@@ -71,24 +71,41 @@ private[elasticsearch] object ElasticsearchJson {
   /** The text as a JSON string, quoted and escaped. */
   def quote(text: String): String = writeToString(text)(stringCodec)
 
+  /** A line of a bulk request: what to do, and the fields that say to which document. */
+  final case class Action(command: String, fields: Seq[(String, Any)])
+
   /**
-   * A JSON object of the fields, of which the values are either text or numbers. Of the fields that have
-   * the same name, the last one is the one that is written.
+   * Writes an action as `{"command":{"field":value}}`, of which the values are either text or numbers.
+   * Of the fields that have the same name, the last one is the one that is written.
    */
-  def obj(fields: Seq[(String, Any)]): String =
-    immutable
-      .ListMap(fields: _*)
-      .map {
-        case (name, value) =>
-          val json = value match {
-            case text: String => quote(text)
-            case number: Long => number.toString
-            case raw: RawJson => raw.toString
+  private val actionCodec: JsonValueCodec[Action] = new JsonValueCodec[Action] {
+    override def decodeValue(in: JsonReader, default: Action): Action = throw new UnsupportedOperationException
+    override def encodeValue(x: Action, out: JsonWriter): Unit = {
+      out.writeObjectStart()
+      out.writeKey(x.command)
+      out.writeObjectStart()
+      val fields = x.fields.toIndexedSeq
+      var i = 0
+      while (i < fields.length) {
+        val name = fields(i)._1
+        if (fields.lastIndexWhere(_._1 == name) == i) {
+          out.writeKey(name)
+          fields(i)._2 match {
+            case text: String => out.writeVal(text)
+            case number: Long => out.writeVal(number)
             case other        => throw new IllegalArgumentException(s"unsupported value: $other")
           }
-          s"${quote(name)}:$json"
+        }
+        i += 1
       }
-      .mkString("{", ",", "}")
+      out.writeObjectEnd()
+      out.writeObjectEnd()
+    }
+    override def nullValue: Action = null
+  }
+
+  def actionLine(command: String, fields: Seq[(String, Any)]): String =
+    writeToString(Action(command, fields))(actionCodec)
 
   private val skippingCodec: JsonValueCodec[Unit] = new JsonValueCodec[Unit] {
     override def decodeValue(in: JsonReader, default: Unit): Unit = in.skip()
@@ -100,26 +117,20 @@ private[elasticsearch] object ElasticsearchJson {
    * The JSON document on a single line, as the bulk API takes a document per line. Fails if the text
    * is not JSON.
    */
-  def singleLine(json: String): RawJson = {
-    val bytes = json.getBytes(UTF_8)
-    readFromArray(bytes)(skippingCodec)
-    val out = new java.io.ByteArrayOutputStream(bytes.length)
-    var inString = false
-    var escaped = false
+  def singleLine(json: String): String = {
+    readFromString(json)(skippingCodec)
+    // JSON has no line breaks within its strings, so those that are there are between its tokens
+    if (hasLineBreak(json)) json.filter(c => c != '\n' && c != '\r') else json
+  }
+
+  private def hasLineBreak(text: String): Boolean = {
+    val length = text.length
     var i = 0
-    while (i < bytes.length) {
-      val b = bytes(i)
-      if (inString) {
-        out.write(b.toInt)
-        if (escaped) escaped = false
-        else if (b == '\\') escaped = true
-        else if (b == '"') inString = false
-      } else if (b == '"') {
-        inString = true
-        out.write(b.toInt)
-      } else if (b != ' ' && b != '\n' && b != '\r' && b != '\t') out.write(b.toInt)
+    while (i < length) {
+      val c = text.charAt(i)
+      if (c == '\n' || c == '\r') return true
       i += 1
     }
-    new RawJson(out.toByteArray)
+    false
   }
 }

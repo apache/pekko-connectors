@@ -44,7 +44,7 @@ private[impl] abstract class RestBulkApi[T, C] {
 
   /** The line of the bulk request that says what to do with the document on the next line. */
   def actionLine(command: String, fields: Seq[(String, Any)]): String =
-    s"{${ElasticsearchJson.quote(command)}:${ElasticsearchJson.obj(fields)}}"
+    ElasticsearchJson.actionLine(command, fields)
 
   def messageToJson(message: WriteMessage[T, C], messageSource: String): String = message.operation match {
     case Index | Create => s"\n$messageSource"

@@ -13,7 +13,7 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter
 
-import com.github.plokhotnyuk.jsoniter_scala.core.JsonReader
+import com.github.plokhotnyuk.jsoniter_scala.core.{ JsonReader, JsonReaderException }
 
 /**
  * The parts of the JSON of a BigQuery table that the formats have in common.
@@ -47,6 +47,49 @@ private[jsoniter] object BigQueryCells {
       }
     } else in.readBigDecimal(null)
 
+  /**
+   * A whole number that is either a JSON number or a JSON string. BigQuery sends it as a string of
+   * digits, which is read without a `String` or a `BigDecimal` for it; any other notation of a whole
+   * number is read as `readNumber` does.
+   */
+  def readLong(in: JsonReader, expected: String): Long =
+    if (isString(in)) {
+      in.setMark()
+      try {
+        val x = in.readStringAsLong()
+        in.resetMark()
+        x
+      } catch {
+        case _: JsonReaderException =>
+          in.rollbackToMark()
+          toLong(in, readNumber(in, expected), expected)
+      }
+    } else toLong(in, in.readBigDecimal(null), expected)
+
+  private def toLong(in: JsonReader, number: BigDecimal, expected: String): Long =
+    if (number.isValidLong) number.longValue else in.decodeError(s"Expected $expected as number or string")
+
+  /** As `readLong`, for a number that has to be in the range. */
+  def readLong(in: JsonReader, expected: String, min: Long, max: Long): Long = {
+    val x = readLong(in, expected)
+    if (min <= x && x <= max) x else in.decodeError(s"Expected $expected as number or string")
+  }
+
+  /** A floating point number that is either a JSON number or a JSON string, read as `readLong` is. */
+  def readDouble(in: JsonReader, expected: String): Double =
+    if (isString(in)) {
+      in.setMark()
+      try {
+        val x = in.readStringAsDouble()
+        in.resetMark()
+        x
+      } catch {
+        case _: JsonReaderException =>
+          in.rollbackToMark()
+          readNumber(in, expected).doubleValue
+      }
+    } else in.readDouble()
+
   def readString(in: JsonReader, expected: String): String =
     if (isString(in)) in.readString(null) else in.decodeError(s"Expected $expected as string")
 
@@ -58,7 +101,8 @@ private[jsoniter] object BigQueryCells {
     if (!in.isNextToken('}')) {
       in.rollbackToken()
       while ({
-        if (in.readKeyAsString() == name && !found) {
+        // the key is compared in the buffer of the reader, without a `String` for it
+        if (in.isCharBufEqualsTo(in.readKeyAsCharBuf(), name) && !found) {
           result = read
           found = true
         } else in.skip()
@@ -84,34 +128,11 @@ private[jsoniter] object BigQueryCells {
     cells.result()
   }
 
-  /** The cells of a row, which are read one after the other. */
-  final class Row(in: JsonReader) {
-    private var first = true
-
-    def next[T](fieldName: String)(implicit reader: BigQueryJsonReader[T]): T = {
-      val present = if (first) {
-        first = false
-        if (in.isNextToken(']')) false
-        else {
-          in.rollbackToken()
-          true
-        }
-      } else in.isNextToken(',')
-      if (present) readField(in, "v")(reader.read(in))
-      else in.decodeError(s"Object is missing required member '$fieldName'")
-    }
-
-    def skipRemaining(): Unit = {
-      while (in.isNextToken(',')) in.skip()
-      if (!in.isCurrentToken(']')) in.arrayEndOrCommaError()
-    }
-  }
-
   /** A row, which is an object of which `f` is the array of its cells. */
-  def readRow[T](in: JsonReader)(read: Row => T): T =
+  def readRow[T](in: JsonReader)(read: BigQueryProductFormats.Row => T): T =
     readField(in, "f") {
       if (!in.isNextToken('[')) in.decodeError("expected '['")
-      val row = new Row(in)
+      val row = new BigQueryProductFormats.Row(in)
       val result = read(row)
       row.skipRemaining()
       result

@@ -24,10 +24,7 @@ trait BigQueryBasicFormats {
 
   implicit object IntJsonFormat extends BigQueryJsonFormat[Int] {
     def write(x: Int, out: JsonWriter): Unit = out.writeVal(x)
-    def read(in: JsonReader): Int = {
-      val x = readNumber(in, "Int")
-      if (x.isValidInt) x.intValue else in.decodeError("Expected Int as number or string")
-    }
+    def read(in: JsonReader): Int = readLong(in, "Int", Int.MinValue, Int.MaxValue).toInt
   }
 
   implicit object LongJsonFormat extends BigQueryJsonFormat[Long] {
@@ -36,36 +33,27 @@ trait BigQueryBasicFormats {
         out.writeVal(x)
       else
         out.writeVal(x.toString)
-    def read(in: JsonReader): Long = {
-      val x = readNumber(in, "Long")
-      if (x.isValidLong) x.longValue else in.decodeError("Expected Long as number or string")
-    }
+    def read(in: JsonReader): Long = readLong(in, "Long")
   }
 
   implicit object FloatJsonFormat extends BigQueryJsonFormat[Float] {
     def write(x: Float, out: JsonWriter): Unit = out.writeVal(x)
-    def read(in: JsonReader): Float = readNumber(in, "Float").floatValue
+    def read(in: JsonReader): Float = readDouble(in, "Float").toFloat
   }
 
   implicit object DoubleJsonFormat extends BigQueryJsonFormat[Double] {
     def write(x: Double, out: JsonWriter): Unit = out.writeVal(x)
-    def read(in: JsonReader): Double = readNumber(in, "Double").doubleValue
+    def read(in: JsonReader): Double = readDouble(in, "Double")
   }
 
   implicit object ByteJsonFormat extends BigQueryJsonFormat[Byte] {
     def write(x: Byte, out: JsonWriter): Unit = out.writeVal(x)
-    def read(in: JsonReader): Byte = {
-      val x = readNumber(in, "Byte")
-      if (x.isValidByte) x.byteValue else in.decodeError("Expected Byte as number or string")
-    }
+    def read(in: JsonReader): Byte = readLong(in, "Byte", Byte.MinValue, Byte.MaxValue).toByte
   }
 
   implicit object ShortJsonFormat extends BigQueryJsonFormat[Short] {
     def write(x: Short, out: JsonWriter): Unit = out.writeVal(x)
-    def read(in: JsonReader): Short = {
-      val x = readNumber(in, "Short")
-      if (x.isValidShort) x.shortValue else in.decodeError("Expected Short as number or string")
-    }
+    def read(in: JsonReader): Short = readLong(in, "Short", Short.MinValue, Short.MaxValue).toShort
   }
 
   implicit object BigDecimalJsonFormat extends BigQueryJsonFormat[BigDecimal] {

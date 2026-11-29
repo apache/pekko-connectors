@@ -27,7 +27,7 @@ trait BigQueryProductFormats extends BigQueryProductFormatsInstances {
 
   /** Reads a row, of which the cells are taken in the order of the fields. */
   protected def readRow[T](in: JsonReader)(read: BigQueryProductFormats.Row => T): T =
-    BigQueryCells.readRow(in)(row => read(new BigQueryProductFormats.Row(row)))
+    BigQueryCells.readRow(in)(read)
 
   /** Writes a product as a JSON object, given the name and the writer of each of its elements. */
   protected def productWriter(fields: (String, BigQueryJsonWriter[?])*): BigQueryProductFormats.ProductWriter =
@@ -42,11 +42,28 @@ trait BigQueryProductFormats extends BigQueryProductFormatsInstances {
 
 object BigQueryProductFormats {
 
-  /** The cells of a row that is being read. */
-  final class Row private[jsoniter] (row: BigQueryCells.Row) {
+  /** The cells of a row that is being read, which are taken one after the other. */
+  final class Row private[jsoniter] (in: JsonReader) {
+    private var first = true
 
     /** The next cell of the row, which is that of the field. */
-    def next[T](fieldName: String)(implicit reader: BigQueryJsonReader[T]): T = row.next[T](fieldName)
+    def next[T](fieldName: String)(implicit reader: BigQueryJsonReader[T]): T = {
+      val present = if (first) {
+        first = false
+        if (in.isNextToken(']')) false
+        else {
+          in.rollbackToken()
+          true
+        }
+      } else in.isNextToken(',')
+      if (present) BigQueryCells.readField(in, "v")(reader.read(in))
+      else in.decodeError(s"Object is missing required member '$fieldName'")
+    }
+
+    private[jsoniter] def skipRemaining(): Unit = {
+      while (in.isNextToken(',')) in.skip()
+      if (!in.isCurrentToken(']')) in.arrayEndOrCommaError()
+    }
   }
 
   /**
@@ -54,21 +71,22 @@ object BigQueryProductFormats {
    * The fields are written in the alphabetical order of their names.
    */
   final class ProductWriter private[jsoniter] (fields: Seq[(String, BigQueryJsonWriter[?])]) {
-    private val sorted: Array[(String, Int, BigQueryJsonWriter[Any])] =
-      fields.zipWithIndex
-        .map { case ((name, writer), ix) => (name, ix, writer.asInstanceOf[BigQueryJsonWriter[Any]]) }
-        .sortBy(_._1)
-        .toArray
+    private val sorted = fields.zipWithIndex.sortBy(_._1._1)
+    private val names: Array[String] = sorted.map(_._1._1).toArray
+    private val indices: Array[Int] = sorted.map(_._2).toArray
+    private val writers: Array[BigQueryJsonWriter[Any]] =
+      sorted.map(_._1._2.asInstanceOf[BigQueryJsonWriter[Any]]).toArray
 
     def write(p: Product, out: JsonWriter): Unit = {
       out.writeObjectStart()
-      sorted.foreach {
-        case (name, ix, writer) =>
-          val value = p.productElement(ix)
-          if (value != None) {
-            out.writeKey(name)
-            writer.write(value, out)
-          }
+      var i = 0
+      while (i < names.length) {
+        val value = p.productElement(indices(i))
+        if (value != None) {
+          out.writeKey(names(i))
+          writers(i).write(value, out)
+        }
+        i += 1
       }
       out.writeObjectEnd()
     }

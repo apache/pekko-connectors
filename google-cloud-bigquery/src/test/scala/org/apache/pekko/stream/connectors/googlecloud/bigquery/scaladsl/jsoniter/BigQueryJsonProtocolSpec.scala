@@ -87,6 +87,21 @@ class BigQueryJsonProtocolSpec extends BigQueryJsonProtocol with AnyWordSpecLike
       read[Cells](row) shouldEqual Cells(1, 9007199254740993L, BigDecimal("1.5"), flag = true, None, List(2, 3))
     }
 
+    "parse whole numbers in any notation, and refuse those that are not whole or out of range" in {
+      read[(Int, Long, Short)]("""{"f":[{"v":"1.0"},{"v":"1E3"},{"v":-7}]}""") shouldEqual ((1, 1000L, (-7).toShort))
+      a[JsonReaderException] should be thrownBy read[Tuple1[Int]]("""{"f":[{"v":"1.5"}]}""")
+      a[JsonReaderException] should be thrownBy read[Tuple1[Int]]("""{"f":[{"v":"2147483648"}]}""")
+      a[JsonReaderException] should be thrownBy read[Tuple1[Long]]("""{"f":[{"v":"9223372036854775808"}]}""")
+      a[JsonReaderException] should be thrownBy read[Tuple1[Byte]]("""{"f":[{"v":"128"}]}""")
+    }
+
+    "parse floating point numbers that are sent as strings or as numbers" in {
+      read[(Double, Float, Double)](
+        """{"f":[{"v":"0.14965441544104874"},{"v":"0.9501375"},{"v":2.5e-3}]}""") shouldEqual
+      ((0.14965441544104874, 0.9501375f, 0.0025))
+      a[JsonReaderException] should be thrownBy read[Tuple1[Double]]("""{"f":[{"v":"abc"}]}""")
+    }
+
     "parse a tuple" in {
       read[(String, Option[Int])]("""{"f":[{"v":"a"},{"v":"1"}]}""") shouldEqual (("a", Some(1)))
     }
