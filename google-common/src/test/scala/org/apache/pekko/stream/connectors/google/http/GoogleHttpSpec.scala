@@ -13,12 +13,12 @@
 
 package org.apache.pekko.stream.connectors.google.http
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport._
 import org.apache.pekko
 import pekko.NotUsed
 import pekko.actor.{ ActorSystem, ExtendedActorSystem }
 import pekko.event.LoggingAdapter
 import pekko.http.scaladsl.Http.HostConnectionPool
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport._
 import pekko.http.scaladsl.model.ContentTypes.`application/json`
 import pekko.http.scaladsl.model.StatusCodes.{ BadRequest, InternalServerError, OK }
 import pekko.http.scaladsl.model._
@@ -27,7 +27,7 @@ import pekko.http.scaladsl.settings.ConnectionPoolSettings
 import pekko.http.scaladsl.{ HttpExt, HttpsConnectionContext }
 import pekko.stream.connectors.google.auth.{ Credentials, GoogleOAuth2Exception, RetrievableCredentials }
 import pekko.stream.connectors.google.implicits._
-import pekko.stream.connectors.google.{ GoogleHttpException, GoogleSettings, RequestSettings }
+import pekko.stream.connectors.google.{ GoogleHttpException, GoogleSettings, RequestSettings, TestJson }
 import pekko.stream.scaladsl.{ Flow, Keep, Sink, Source }
 import pekko.testkit.TestKit
 import org.mockito.ArgumentMatchers.{ any, anyInt, argThat }
@@ -37,7 +37,6 @@ import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
 import org.scalatestplus.mockito.MockitoSugar
-import spray.json.{ JsObject, JsValue }
 
 import scala.annotation.nowarn
 import scala.concurrent.{ ExecutionContext, Future }
@@ -98,12 +97,12 @@ class GoogleHttpSpec
 
       import GoogleHttpException._
 
-      val result1 = GoogleHttp(http).singleRequest[JsValue](HttpRequest())
+      val result1 = GoogleHttp(http).singleRequest[TestJson](HttpRequest())
       assert(result1.failed.futureValue.isInstanceOf[GoogleHttpException])
 
       val result2 = Source
         .single(HttpRequest())
-        .via(GoogleHttp(http).cachedHostConnectionPool[JsValue](""))
+        .via(GoogleHttp(http).cachedHostConnectionPool[TestJson](""))
         .runWith(Sink.head)
       assert(result2.failed.futureValue.isInstanceOf[GoogleHttpException])
     }
@@ -122,17 +121,17 @@ class GoogleHttpSpec
           any[LoggingAdapter])).thenReturn(Future.successful(response1), Future.successful(response2))
 
       import GoogleHttpException._
-      val result1 = GoogleHttp(http).singleRequest[JsValue](HttpRequest())
+      val result1 = GoogleHttp(http).singleRequest[TestJson](HttpRequest())
       result1.futureValue should matchPattern {
-        case JsObject.empty =>
+        case TestJson.empty =>
       }
 
       val result2 = Source
         .single(HttpRequest())
-        .via(GoogleHttp(http).cachedHostConnectionPool[JsValue](""))
+        .via(GoogleHttp(http).cachedHostConnectionPool[TestJson](""))
         .runWith(Sink.head)
       result2.futureValue should matchPattern {
-        case JsObject.empty =>
+        case TestJson.empty =>
       }
     }
 
@@ -148,10 +147,10 @@ class GoogleHttpSpec
         HttpEntity(ContentTypes.`application/json`, "{}"))))
 
       import GoogleHttpException._
-      val response = GoogleHttp(http).singleAuthenticatedRequest[JsValue](HttpRequest())
+      val response = GoogleHttp(http).singleAuthenticatedRequest[TestJson](HttpRequest())
 
       response.futureValue should matchPattern {
-        case JsObject.empty =>
+        case TestJson.empty =>
       }
 
     }
@@ -178,7 +177,7 @@ class GoogleHttpSpec
         Future.successful(HttpResponse(OK, Nil, HttpEntity(ContentTypes.`application/json`, "{}"))))
 
       import GoogleHttpException._
-      val response = GoogleHttp(http).singleAuthenticatedRequest[JsValue](HttpRequest())
+      val response = GoogleHttp(http).singleAuthenticatedRequest[TestJson](HttpRequest())
 
       assert(response.failed.futureValue.isInstanceOf[GoogleOAuth2Exception])
     }
