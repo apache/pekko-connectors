@@ -181,6 +181,9 @@ sbt docs/paradox
 
 ## Commit and PR Format
 
+- When drafting a PR, use a descriptive title. Keep the module marker first; add a change type after it only if helpful.
+  See [pull request titles](CONTRIBUTING.md#pull-request-titles). Do not ask contributors to reword commits just to add prefixes.
+
 - Use this body format for non-trivial commits.
 
 ```text

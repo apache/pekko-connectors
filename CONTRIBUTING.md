@@ -76,6 +76,16 @@ For a Pull Request to be considered at all it has to meet these requirements:
 If these requirements are not met then the code should **not** be merged into 'main' branch, or even reviewed - regardless of how good or important it is. No exceptions.
 
 
+## Pull request titles
+
+Keep the module marker first, for example `JMS: retry interrupted sends`. A change type such as `fix:`
+or `test:` can follow the module marker if useful, but is optional.
+Individual commits, including review follow-ups, do not need a type prefix. When squash-merging,
+maintainers can edit the final commit subject.
+
+For release-note PRs, keep `Release notes for <version>` in the PR title, substituting the actual version.
+The [release workflow](.github/workflows/stage-release-candidate.yml) looks for that exact wording.
+
 ## Creating Commits And Writing Commit Messages
 
 Follow these guidelines when creating public commits and writing commit messages.
