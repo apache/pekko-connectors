@@ -50,7 +50,7 @@ jobs:
         env:
           NEXUS_USER: ${{ secrets.NEXUS_USER }}
           NEXUS_PW: ${{ secrets.NEXUS_PW }}
-        run: sbt +publish
+        run: sbt -Dpekko.scala2.optimizer=true +publish
 
   publish-docs:
     # runs on main repo only

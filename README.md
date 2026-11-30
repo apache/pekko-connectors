@@ -29,6 +29,30 @@ There are some binary files in this repo that are used in testing. These files d
 * google-cloud-pub-sub-grpc/src/main/resources/GSR2.crt
 * s3/src/test/resources/keystore.jks
 
+### Scala 2 optimizer
+
+The Scala 2 optimizer is disabled by default for development and ordinary CI builds. Inlining can
+leave stale method bodies during incremental compilation. Scala 3 builds are unchanged.
+
+Official snapshot and signed release candidate builds still enable the existing Scala 2 optimizer.
+For optimized local builds or binary reproducibility verification, start with a clean build and pass
+`-Dpekko.scala2.optimizer=true` to sbt:
+
+```sh
+# Build optimized jars locally without publishing.
+sbt -Dpekko.scala2.optimizer=true clean package
+# Verify Scala 2.13 jars from the RC tag. Substitute the version from the vote.
+sbt -Dpekko.scala2.optimizer=true \
+  'set ThisBuild / version := "<staged-version>"' '++2.13' clean reproducibleBuildsCheck
+```
+
+Use the staged release version from the vote, not the tag or its RC suffix. For manual release staging, use
+the same option with the clean `+publishSigned` build in the
+[Pekko release process][pekko-release-staging].
+The presence of `-Dpekko.no.inline` still disables the optimizer even when opt-in is set.
+
+[pekko-release-staging]: https://github.com/apache/pekko-site/wiki/Pekko-Release-Process
+
 ## Running Tests
 
 There are details in the [Contributing page](https://github.com/apache/pekko-connectors/blob/main/CONTRIBUTING.md). That page also has guidelines about how to prepare Pull Requests.
