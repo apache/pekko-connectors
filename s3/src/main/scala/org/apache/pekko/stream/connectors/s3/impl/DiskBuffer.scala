@@ -15,7 +15,6 @@ package org.apache.pekko.stream.connectors.s3.impl
 
 import java.io.{ File, FileOutputStream }
 import java.nio.BufferOverflowException
-import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
