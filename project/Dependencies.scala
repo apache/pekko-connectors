@@ -536,8 +536,8 @@ object Dependencies {
 
   val UnixDomainSocket = Seq(
     libraryDependencies ++= Seq(
-      "com.github.jnr" % "jffi" % "1.3.13", // classifier "complete", // Is the classifier needed anymore?
-      "com.github.jnr" % "jnr-unixsocket" % "0.38.23"))
+      "com.github.jnr" % "jffi" % "1.4.7", // classifier "complete", // Is the classifier needed anymore?
+      "com.github.jnr" % "jnr-unixsocket" % "0.39.10"))
 
   val Xml = Seq(
     libraryDependencies ++= Seq(
