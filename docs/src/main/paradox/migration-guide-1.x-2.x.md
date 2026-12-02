@@ -57,7 +57,8 @@ of these are new major versions, with their own breaking changes:
 | Google Cloud BigQuery Storage | Apache Arrow | 17.x | 20.x |
 | Google Cloud Pub/Sub gRPC, Google Cloud BigQuery Storage | protobuf-java | 3.25.x | 4.x |
 | HBase | HBase client | 1.4.x | 2.6.x |
-| HDFS, HBase | Apache Hadoop | 3.3.x | 3.4.x |
+| HBase | Apache Hadoop | 2.7.x | 3.4.x |
+| HDFS | Apache Hadoop | 3.3.x | 3.4.x |
 | Slick | Slick | 3.5.x | 3.6.x |
 | Spring Web | Spring Framework | 5.3.x | 7.x |
 | Spring Web | Spring Boot | 2.7.x | 4.x |
@@ -101,6 +102,14 @@ A number of Java DSL methods exposed Scala types, such as `scala.concurrent.Futu
 not source compatible are listed here. The other Java API additions are listed in the
 @ref:[release notes](release-notes/releases-2.0.md#java-dsl-improvements).
 
+### AMQP
+
+* The Java API takes and returns the host and port pairs as `Pair<String, Integer>`. Java code previously saw them as
+  `Pair<String, Object>` ([PR2050](https://github.com/apache/pekko-connectors/pull/2050)). This applies to
+  `AmqpDetailsConnectionProvider.create` and to `withHostsAndPorts` of `AmqpDetailsConnectionProvider` and
+  `AmqpConnectionFactoryConnectionProvider`. A list that is declared as `List<Pair<String, Object>>` needs the new
+  type. This is binary compatible.
+
 ### Apache Cassandra
 
 * The javadsl `CassandraFlow.create` and `withContext` take a `org.apache.pekko.japi.function.Function2` statement
@@ -110,6 +119,13 @@ not source compatible are listed here. The other Java API additions are listed i
   `org.apache.pekko.japi.function.Function` parameters instead of Scala functions
   ([PR1527](https://github.com/apache/pekko-connectors/pull/1527)). The previous method is available as the deprecated
   `createUnloggedBatchWithScalaStatementBinder`.
+
+### Couchbase
+
+* The javadsl `CouchbaseSession.counter` returns a `CompletionStage<java.lang.Long>` and `createIndex` returns a
+  `CompletionStage<java.lang.Boolean>`. Java code previously saw both as `CompletionStage<Object>`
+  ([PR2052](https://github.com/apache/pekko-connectors/pull/2052)). Code that assigns the result to the previous type
+  needs the new type. This is binary compatible.
 
 ### Couchbase3
 
@@ -125,6 +141,13 @@ The Java DSL of the `couchbase3` connector has been reworked
 * `CouchbaseFlow.exists` emits `java.lang.Boolean`.
 * `CouchbaseFlow` and `CouchbaseSource` take the options and the collection or scope as explicit parameters of a single
   parameter list, instead of Scala default arguments and implicit parameters. There are overloads without the options.
+
+### CSV
+
+* The javadsl `CsvFormatting.format` overload with parameters takes an additional `boolean mitigateFormulaInjection`
+  as its last parameter ([PR1820](https://github.com/apache/pekko-connectors/pull/1820)). There is no overload without
+  it, so Java callers need to add the argument. Pass `false` to keep the previous behaviour. `format()` without
+  arguments is unchanged. In the scaladsl, the parameter has a default value of `false`.
 
 ### Slick
 
@@ -158,8 +181,10 @@ The Java DSL of the `couchbase3` connector has been reworked
 
 ### Google Common
 
-* `GoogleSettings.getForwardProxy` is deprecated, because it returns a `scala.Option`. Use `getForwardProxyOptional`,
-  which returns a `java.util.Optional` ([PR2061](https://github.com/apache/pekko-connectors/pull/2061)).
+* `RequestSettings.getForwardProxy` is deprecated, because it returns a `scala.Option`. Use
+  `RequestSettings.getForwardProxyOptional`, which returns a `java.util.Optional`
+  ([PR2061](https://github.com/apache/pekko-connectors/pull/2061)). From `GoogleSettings`, that is
+  `getRequestSettings().getForwardProxyOptional()`.
 * Java code that called the request methods through `Google$.MODULE$` can call them statically on the new `GoogleApi`
   object, such as `GoogleApi.singleRequest(...)` ([PR2061](https://github.com/apache/pekko-connectors/pull/2061)).
 
@@ -202,8 +227,9 @@ The Java DSL of the `couchbase3` connector has been reworked
 
 These changes are source compatible, so recompiling is enough:
 
-* CSV: `CsvFormatting.format` has an additional `mitigateFormulaInjection` parameter
-  ([PR1820](https://github.com/apache/pekko-connectors/pull/1820)).
+* CSV: the scaladsl `CsvFormatting.format` has an additional `mitigateFormulaInjection` parameter with a default
+  value ([PR1820](https://github.com/apache/pekko-connectors/pull/1820)). The javadsl change is not source compatible,
+  see @ref:[CSV](#csv).
 * Google Common and Huawei Push Kit: `ForwardProxy.apply` has an additional `minTlsVersion` parameter
   ([PR1808](https://github.com/apache/pekko-connectors/pull/1808)).
 * Google Common and Google Cloud BigQuery: the implicit parameters of `singleRequest` are ordered differently in the
@@ -343,8 +369,12 @@ These changes are source compatible, so recompiling is enough:
 
 * `pekko.connectors.google.cloud.pubsub.grpc.callCredentials`: use `pekko.connectors.google.credentials.provider`
 * `pekko.connectors.google.cloud.storage` (`project-id`, `client-email`, `private-key`, `base-url`, `base-path`,
-  `token-url` and `token-scope`): use `pekko.connectors.google.credentials` and
-  `pekko.connectors.google.forward-proxy`
+  `token-url` and `token-scope`): configure the project id and the credentials with
+  `pekko.connectors.google.project-id` and `pekko.connectors.google.credentials`, and a proxy with
+  `pekko.connectors.google.forward-proxy`. Non-default values of `base-url`, `base-path` and `token-url` were
+  already rejected in 1.x. A custom endpoint is configured with
+  `pekko.connectors.google.cloud-storage.endpoint-url` and `pekko.connectors.google.cloud-storage.base-path`, which
+  also exist in 1.x.
 * `pekko.connectors.ironmq`: the connector has been removed
 
 ### New configuration
@@ -358,7 +388,8 @@ These changes are source compatible, so recompiling is enough:
   `application-default`.
 * `pekko.connectors.google.forward-proxy.min-tls-version` and
   `pekko.connectors.huawei.pushkit.forward-proxy.min-tls-version`: the minimum TLS version of the forward proxy
-  connection, `TLSv1.2` by default
+  connection, `TLSv1.2` by default. It is only applied when `trust-pem` is also set. Without `trust-pem`, the default
+  HTTPS context of Pekko HTTP is used unchanged
   ([PR1808](https://github.com/apache/pekko-connectors/pull/1808), [PR1870](https://github.com/apache/pekko-connectors/pull/1870))
 * `pekko.connectors.s3.signing.path-encoded-characters`: the characters that are percent-encoded in the path when a
   request is signed, for S3-compatible services such as Huawei OBS and Tencent COS
