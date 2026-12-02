@@ -531,7 +531,8 @@ lazy val billOfMaterials = Project("bill-of-materials", file("bill-of-materials"
     bomIncludeProjects := userProjects,
     description := s"${description.value} (depending on Scala ${CrossVersion.binaryScalaVersion(scalaVersion.value)})")
 
-val mimaCompareVersion = "1.2.0"
+// MiMa filters for changes made after 2.0.0 go in src/main/mima-filters/2.1.x.backwards.excludes (or a later 2.x directory)
+val mimaCompareVersion = "2.0.0"
 val noMimaChecks = Set.empty[String] // e.g. Set("cassandra", "s3")
 
 def pekkoConnectorProject(projectId: String,
@@ -546,8 +547,7 @@ def pekkoConnectorProject(projectId: String,
       licenses := List(License.Apache2),
       AutomaticModuleName.settings(s"pekko.stream.connectors.$moduleName"),
       mimaPreviousArtifacts := {
-        if (noMimaChecks.contains(moduleName) ||
-          (moduleName == "mongodb" && scalaVersion.value.startsWith("3"))) {
+        if (noMimaChecks.contains(moduleName)) {
           Set.empty
         } else {
           Set(organization.value %% name.value % mimaCompareVersion)
