@@ -32,9 +32,6 @@ This connector communicates to Cloud Storage via HTTP requests.
   group3=org.apache.pekko
   artifact3=pekko-http_$scala.binary.version$
   version3=PekkoHttpVersion
-  group4=org.apache.pekko
-  artifact4=pekko-http-spray-json_$scala.binary.version$
-  version4=PekkoHttpVersion
 }
 
 The table below shows direct dependencies of this module and the second tab shows all libraries it depends on transitively.

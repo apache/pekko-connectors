@@ -16,7 +16,7 @@ package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.schema
 import org.apache.pekko
 import pekko.stream.connectors.googlecloud.bigquery.model.TableFieldSchemaType.Record
 import pekko.stream.connectors.googlecloud.bigquery.model.{ TableFieldSchema, TableFieldSchemaMode, TableSchema }
-import spray.json.{ AdditionalFormats, ProductFormats, StandardFormats }
+import pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.BigQueryProductFormats
 
 import scala.reflect.ClassTag
 
@@ -27,7 +27,7 @@ import scala.reflect.ClassTag
 trait ProductSchemas extends ProductSchemasInstances { this: StandardSchemas =>
 
   protected def extractFieldNames(tag: ClassTag[?]): Array[String] =
-    ProductSchemasSupport.extractFieldNames(tag)
+    BigQueryProductFormats.extractFieldNames(tag)
 
 }
 
@@ -39,8 +39,4 @@ private[schema] final class ProductSchemaWriter[T <: Product](fieldSchemas: Seq[
   override def write(name: String, mode: TableFieldSchemaMode): TableFieldSchema =
     TableFieldSchema(name, Record, Some(mode), Some(fieldSchemas))
 
-}
-
-private object ProductSchemasSupport extends StandardFormats with ProductFormats with AdditionalFormats {
-  override def extractFieldNames(tag: ClassTag[?]): Array[String] = super.extractFieldNames(tag)
 }

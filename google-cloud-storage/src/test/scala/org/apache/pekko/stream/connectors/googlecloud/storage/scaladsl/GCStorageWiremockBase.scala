@@ -23,8 +23,8 @@ import io.specto.hoverfly.junit.core.SimulationSource.dsl
 import io.specto.hoverfly.junit.core.{ Hoverfly, HoverflyConfig, HoverflyMode, SimulationSource }
 import io.specto.hoverfly.junit.dsl.HoverflyDsl.{ response, service }
 import io.specto.hoverfly.junit.dsl.matchers.HoverflyMatchers.equalsToJson
-import spray.json.DefaultJsonProtocol.{ mapFormat, StringJsonFormat }
-import spray.json.{ enrichAny, JsObject }
+import com.github.plokhotnyuk.jsoniter_scala.core.{ writeToString, JsonValueCodec }
+import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 
 import scala.util.Random
 
@@ -36,6 +36,8 @@ abstract class GCStorageWiremockBase(_system: ActorSystem, _wireMockServer: Hove
       mock)
 
   def this() = this(initServer())
+
+  private implicit val metadataCodec: JsonValueCodec[Map[String, String]] = JsonCodecMaker.make
 
   val port = _wireMockServer.getHoverflyConfig.getProxyPort
   val mock = _wireMockServer
@@ -79,7 +81,7 @@ abstract class GCStorageWiremockBase(_system: ActorSystem, _wireMockServer: Hove
        |  "componentCount": 2,
        |  "customTime": "2020-09-17T11:09:21.039Z",
        |  "kmsKeyName": "projects/my-gcs-project/keys",
-       |  "metadata": ${metadata.toJson.compactPrint},
+       |  "metadata": ${writeToString(metadata)},
        |  "customerEncryption": {"encryptionAlgorithm": "AES256", "keySha256": "encryption-key-sha256"},
        |  "owner": {"entity": "project-owners-123412341234", "entityId": "790607247"},
        |  "acl": [{ "kind": "storage#objectAccessControl", "id": "my-bucket/test-acl/1463505795940000", "selfLink": "https://www.googleapis.com/storage/v1/b/my-bucket/o/test-acl", "bucket": "my-bucket", "object": "test-acl", "generation": "1463505795940000", "entity": "some-entity", "role": "OWNER", "email": "owner@google.com", "entityId": "790607247", "domain": "my-domain", "projectTeam": { "projectNumber": "57959400", "team": "management" }, "etag": "R2OZrfQiij=" }]
@@ -637,7 +639,7 @@ abstract class GCStorageWiremockBase(_system: ActorSystem, _wireMockServer: Hove
     dsl(
       metadata
         .fold(noMeta) { m =>
-          noMeta.body(equalsToJson(JsObject(("metadata", m.toJson)).toString))
+          noMeta.body(equalsToJson(s"""{"metadata":${writeToString(m)}}"""))
         }
         .willReturn(
           response()

@@ -13,6 +13,7 @@
 
 package org.apache.pekko.stream.connectors.huawei.pushkit.impl
 
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToArray
 import org.apache.pekko
 import pekko.actor.ActorSystem
 import pekko.annotation.InternalApi
@@ -25,7 +26,6 @@ import pekko.stream.connectors.huawei.pushkit.ForwardProxyHttpsContext.ForwardPr
 import pekko.stream.connectors.huawei.pushkit.ForwardProxyPoolSettings.ForwardProxyPoolSettings
 import pekko.stream.connectors.huawei.pushkit.HmsSettings
 import pekko.stream.connectors.huawei.pushkit.models.{ ErrorResponse, PushKitResponse, Response }
-import spray.json.enrichAny
 
 import scala.concurrent.{ ExecutionContext, Future }
 
@@ -49,7 +49,7 @@ private[pushkit] class PushKitSender {
             HttpMethods.POST,
             url,
             Seq(Authorization(OAuth2BearerToken(token))),
-            HttpEntity(ContentTypes.`application/json`, hmsSend.toJson.compactPrint)),
+            HttpEntity(ContentTypes.`application/json`, writeToArray(hmsSend))),
           connectionContext = fp.httpsContext(system),
           settings = fp.poolSettings(system))
       case None =>
@@ -58,7 +58,7 @@ private[pushkit] class PushKitSender {
             HttpMethods.POST,
             url,
             Seq(Authorization(OAuth2BearerToken(token))),
-            HttpEntity(ContentTypes.`application/json`, hmsSend.toJson.compactPrint)))
+            HttpEntity(ContentTypes.`application/json`, writeToArray(hmsSend))))
     }
     parse(response)
   }

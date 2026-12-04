@@ -28,10 +28,9 @@ import pekko.stream.connectors.elasticsearch.{
 import pekko.stream.scaladsl.{ Sink, Source }
 import pekko.testkit.TestKit
 import pekko.{ Done, NotUsed }
-import spray.json.jsonReader
 
 import scala.concurrent.Future
-import spray.json._
+import com.github.plokhotnyuk.jsoniter_scala.core._
 
 class ElasticsearchV5Spec extends ElasticsearchSpecBase with ElasticsearchSpecUtils {
 
@@ -59,8 +58,8 @@ class ElasticsearchV5Spec extends ElasticsearchSpecBase with ElasticsearchSpecUt
           constructElasticsearchParams("source", "_doc", ApiVersion.V5),
           query = """{"match_all": {}}""",
           settings = baseSourceSettings)
-        .map { (message: ReadResult[spray.json.JsObject]) =>
-          val book: Book = jsonReader[Book].read(message.source)
+        .map { (message: ReadResult[String]) =>
+          val book: Book = readFromString[Book](message.source)
           WriteMessage.createIndexMessage(message.id, book)
         }
         .runWith(
@@ -153,9 +152,9 @@ class ElasticsearchV5Spec extends ElasticsearchSpecBase with ElasticsearchSpecUt
       // #string
       val write: Future[Seq[WriteResult[String, NotUsed]]] = Source(
         Seq(
-          WriteMessage.createIndexMessage("1", Book("Das Parfum").toJson.compactPrint),
-          WriteMessage.createIndexMessage("2", Book("Faust").toJson.compactPrint),
-          WriteMessage.createIndexMessage("3", Book("Die unendliche Geschichte").toJson.compactPrint))).via(
+          WriteMessage.createIndexMessage("1", writeToString(Book("Das Parfum"))),
+          WriteMessage.createIndexMessage("2", writeToString(Book("Faust"))),
+          WriteMessage.createIndexMessage("3", writeToString(Book("Die unendliche Geschichte"))))).via(
         ElasticsearchFlow.create(
           constructElasticsearchParams(indexName, "_doc", ApiVersion.V5),
           settings = baseWriteSettings,
@@ -422,10 +421,10 @@ class ElasticsearchV5Spec extends ElasticsearchSpecBase with ElasticsearchSpecUt
         .runWith(Sink.seq)
 
       // Docs should contain both columns
-      readBooks.futureValue.sortBy(_.fields("title").compactPrint) shouldEqual Seq(
-        Book("Book 1").toJson,
-        Book("Book 3").toJson,
-        Book("Book 5").toJson)
+      readBooks.futureValue.map(readFromString[Book](_)).sortBy(_.title) shouldEqual Seq(
+        Book("Book 1"),
+        Book("Book 3"),
+        Book("Book 5"))
     }
 
     "use indexName supplied in message if present" in {
@@ -465,14 +464,13 @@ class ElasticsearchV5Spec extends ElasticsearchSpecBase with ElasticsearchSpecUt
 
   "ElasticsearchSource" should {
     "be able to use custom searchParams" in {
-      import spray.json._
-      import DefaultJsonProtocol._
+      import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 
       // #custom-search-params
       case class TestDoc(id: String, a: String, b: Option[String], c: String)
       // #custom-search-params
 
-      implicit val formatVersionTestDoc: JsonFormat[TestDoc] = jsonFormat4(TestDoc.apply)
+      implicit val formatVersionTestDoc: JsonValueCodec[TestDoc] = JsonCodecMaker.make
 
       val indexName = "custom-search-params-test-scala"
       val typeName = "_doc"

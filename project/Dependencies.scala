@@ -66,6 +66,8 @@ object Dependencies {
 
   val GoogleAuthVersion = "1.58.0"
   val JwtScalaVersion = "12.0.0"
+  val JsoniterScalaVersion = "2.43.0"
+  val PekkoHttpJsonVersion = "4.0.0"
   val Log4jVersion = "2.26.1"
 
   // Releases https://github.com/FasterXML/jackson-databind/releases
@@ -192,7 +194,8 @@ object Dependencies {
   val Elasticsearch = Seq(
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
+      "com.github.plokhotnyuk.jsoniter-scala" %% "jsoniter-scala-core" % JsoniterScalaVersion,
+      "com.github.plokhotnyuk.jsoniter-scala" %% "jsoniter-scala-macros" % JsoniterScalaVersion % Provided,
       "org.slf4j" % "jcl-over-slf4j" % Slf4jVersion % Test) ++ JacksonDatabindDependencies)
 
   val File = Seq(
@@ -243,23 +246,27 @@ object Dependencies {
          "com.chuusai" %% "shapeless" % "2.3.13"))
     })
 
+  // EXPERIMENT: jsoniter-scala in place of spray-json, see https://github.com/pjfanning/pekko-http-json
+  val JsoniterScala = Seq(
+    "com.github.pjfanning" %% "pekko-http-jsoniter-scala" % PekkoHttpJsonVersion,
+    "com.github.plokhotnyuk.jsoniter-scala" %% "jsoniter-scala-core" % JsoniterScalaVersion,
+    // the macros are only needed to compile the codecs
+    "com.github.plokhotnyuk.jsoniter-scala" %% "jsoniter-scala-macros" % JsoniterScalaVersion % Provided)
+
   val GoogleCommon = Seq(
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
-      "com.github.jwt-scala" %% "jwt-json-common" % JwtScalaVersion,
+      "com.github.jwt-scala" %% "jwt-core" % JwtScalaVersion,
       "com.google.auth" % "google-auth-library-credentials" % GoogleAuthVersion,
       "com.google.auth" % "google-auth-library-oauth2-http" % GoogleAuthVersion,
-      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ Mockito)
+      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ JsoniterScala ++ Mockito)
 
   val GoogleBigQuery = Seq(
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
       "org.apache.pekko" %% "pekko-http-jackson" % PekkoHttpVersion % Provided,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
-      "io.spray" %% "spray-json" % "1.3.6",
       "com.fasterxml.jackson.datatype" % "jackson-datatype-jsr310" % JacksonVersion % Test,
-      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ JacksonDatabindDependencies ++ Mockito)
+      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ JsoniterScala ++ JacksonDatabindDependencies ++ Mockito)
 
   val ArrowVersion = "20.0.0"
   val GoogleBigQueryStorage = Seq(
@@ -272,7 +279,6 @@ object Dependencies {
       "io.grpc" % "grpc-auth" % org.apache.pekko.grpc.gen.BuildInfo.grpcVersion,
       "com.google.protobuf" % "protobuf-java" % protobufJavaVersion % Runtime,
       "org.apache.pekko" %% "pekko-discovery" % PekkoVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
       "org.apache.pekko" %% "pekko-http-core" % PekkoHttpVersion,
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
       "org.apache.pekko" %% "pekko-parsing" % PekkoHttpVersion,
@@ -282,8 +288,7 @@ object Dependencies {
 
   val GooglePubSub = Seq(
     libraryDependencies ++= Seq(
-      "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion) ++
+      "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion) ++ JsoniterScala ++
     Mockito ++ wireMockDependencies)
 
   val GooglePubSubGrpc = Seq(
@@ -299,14 +304,12 @@ object Dependencies {
 
   val GoogleFcm = Seq(
     libraryDependencies ++= Seq(
-      "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion) ++ Mockito)
+      "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion) ++ JsoniterScala ++ Mockito)
 
   val GoogleStorage = Seq(
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
-      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ Mockito)
+      "io.specto" % "hoverfly-java" % hoverflyVersion % Test) ++ JsoniterScala ++ Mockito)
 
   val HBase = {
     val hbaseVersion = "2.6.7"
@@ -364,8 +367,7 @@ object Dependencies {
   val HuaweiPushKit = Seq(
     libraryDependencies ++= Seq(
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
-      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
-      "com.github.jwt-scala" %% "jwt-json-common" % JwtScalaVersion) ++ Mockito)
+      "com.github.jwt-scala" %% "jwt-core" % JwtScalaVersion) ++ JsoniterScala ++ Mockito)
 
   val InfluxDB = Seq(
     libraryDependencies ++= Seq(

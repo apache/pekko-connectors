@@ -15,9 +15,11 @@ package org.apache.pekko.stream.connectors.google.auth
 
 import org.apache.pekko
 import pekko.annotation.InternalApi
-import pekko.http.scaladsl.unmarshalling.Unmarshaller
+import pekko.http.scaladsl.unmarshalling.{ FromEntityUnmarshaller, Unmarshaller }
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport
+import com.github.plokhotnyuk.jsoniter_scala.core.{ JsonValueCodec, ReaderConfig }
+import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 import pdi.jwt.JwtTime
-import spray.json.RootJsonFormat
 
 import java.time.Clock
 import scala.concurrent.duration._
@@ -52,6 +54,15 @@ private[auth] final case class AccessTokenResponse(access_token: String, token_t
 
 @InternalApi
 private[auth] object AccessTokenResponse {
-  import spray.json.DefaultJsonProtocol._
-  implicit val format: RootJsonFormat[AccessTokenResponse] = jsonFormat3(AccessTokenResponse.apply)
+  implicit val format: JsonValueCodec[AccessTokenResponse] = JsonCodecMaker.make
+
+  /**
+   * By default a jsoniter-scala parse error quotes the bytes around the failure, and here those are
+   * tokens and private keys, so the readers of credentials must not append them to the error.
+   */
+  val readerConfig: ReaderConfig =
+    JsoniterScalaSupport.defaultReaderConfig.withAppendHexDumpToParseException(false)
+
+  implicit val entityUnmarshaller: FromEntityUnmarshaller[AccessTokenResponse] =
+    JsoniterScalaSupport.unmarshaller(format, readerConfig)
 }

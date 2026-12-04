@@ -13,10 +13,14 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.storage.impl
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport.{
+  marshaller,
+  unmarshaller => jsoniterUnmarshaller
+}
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import org.apache.pekko
 import pekko.actor.ActorSystem
 import pekko.annotation.InternalApi
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport._
 import pekko.http.scaladsl.marshalling.Marshal
 import pekko.http.scaladsl.model.HttpMethods.{ DELETE, POST }
 import pekko.http.scaladsl.model.Uri.{ Path, Query }
@@ -32,7 +36,6 @@ import pekko.stream.scaladsl.{ Keep, RunnableGraph, Sink, Source }
 import pekko.stream.{ Attributes, Materializer }
 import pekko.util.ByteString
 import pekko.{ Done, NotUsed }
-import spray.json._
 
 import scala.concurrent.{ ExecutionContext, Future }
 import scala.concurrent.ExecutionContext.parasitic
@@ -152,7 +155,7 @@ import scala.concurrent.ExecutionContext.parasitic
         val headers = List(`X-Upload-Content-Type`(contentType))
         val entity =
           metadata.fold(HttpEntity.Empty)(m =>
-            HttpEntity(ContentTypes.`application/json`, JsObject(("metadata", m.toJson)).toString))
+            HttpEntity(ContentTypes.`application/json`, writeToString(ObjectMetadata(m))))
         val request = HttpRequest(POST, uri, headers, entity)
 
         implicit val um: Unmarshaller[HttpResponse, StorageObject] = Unmarshaller.withMaterializer {

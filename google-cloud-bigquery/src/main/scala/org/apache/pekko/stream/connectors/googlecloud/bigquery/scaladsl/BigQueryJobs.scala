@@ -13,10 +13,10 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport
 import org.apache.pekko
 import pekko.NotUsed
 import pekko.actor.ClassicActorSystemProvider
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport
 import pekko.http.scaladsl.marshalling.{ Marshal, ToEntityMarshaller }
 import pekko.http.scaladsl.model.ContentTypes.`application/octet-stream`
 import pekko.http.scaladsl.model.HttpMethods.POST
@@ -57,7 +57,7 @@ private[scaladsl] trait BigQueryJobs { this: BigQueryRest =>
   def job(jobId: String, location: Option[String] = None)(implicit system: ClassicActorSystemProvider,
       settings: GoogleSettings): Future[Job] = {
     import BigQueryException._
-    import SprayJsonSupport._
+    import JsoniterScalaSupport._
     val uri = BigQueryEndpoints.job(settings.projectId, jobId)
     val query = ("location" -> location) ?+: Query.Empty
     singleRequest[Job](HttpRequest(uri = uri.withQuery(query)))
@@ -76,7 +76,7 @@ private[scaladsl] trait BigQueryJobs { this: BigQueryRest =>
       location: Option[String] = None)(
       implicit system: ClassicActorSystemProvider, settings: GoogleSettings): Future[JobCancelResponse] = {
     import BigQueryException._
-    import SprayJsonSupport._
+    import JsoniterScalaSupport._
     val uri = BigQueryEndpoints.jobCancel(settings.projectId, jobId)
     val query = ("location" -> location) ?+: Query.Empty
     singleRequest[JobCancelResponse](HttpRequest(POST, uri.withQuery(query)))
@@ -111,7 +111,7 @@ private[scaladsl] trait BigQueryJobs { this: BigQueryRest =>
       labels: Option[Map[String, String]]): Flow[In, Job, NotUsed] =
     Flow
       .fromMaterializer { (mat, attr) =>
-        import SprayJsonSupport._
+        import JsoniterScalaSupport._
         import mat.executionContext
         implicit val settings: GoogleSettings = GoogleAttributes.resolveSettings(mat, attr)
         val BigQuerySettings(loadJobPerTableQuota) = BigQueryAttributes.resolveSettings(mat, attr)
