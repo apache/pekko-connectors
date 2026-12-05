@@ -43,6 +43,28 @@ class ElasticsearchApiSpec
     TestKit.shutdownActorSystem(system)
   }
 
+  "ElasticsearchApi.resolveUri" should {
+
+    "use the API path when the base URI has no path" in {
+      ElasticsearchApi.resolveUri(Uri("http://localhost:9200"), Uri.Path("/_bulk")) shouldBe
+      Uri("http://localhost:9200/_bulk")
+      ElasticsearchApi.resolveUri(Uri("http://localhost:9200/"), Uri.Path("/_bulk")) shouldBe
+      Uri("http://localhost:9200/_bulk")
+    }
+
+    "keep the path of the base URI as a prefix" in {
+      ElasticsearchApi.resolveUri(Uri("https://test.com:9200/elasticsearch"), Uri.Path("/_bulk")) shouldBe
+      Uri("https://test.com:9200/elasticsearch/_bulk")
+      ElasticsearchApi.resolveUri(Uri("https://test.com:9200/a/b"), Uri.Path("/index/_search")) shouldBe
+      Uri("https://test.com:9200/a/b/index/_search")
+    }
+
+    "not duplicate the slash when the base URI path ends with one" in {
+      ElasticsearchApi.resolveUri(Uri("https://test.com:9200/elasticsearch/"), Uri.Path("/index/_bulk")) shouldBe
+      Uri("https://test.com:9200/elasticsearch/index/_bulk")
+    }
+  }
+
   "ElasticsearchApi.executeRequest" should {
 
     "reject plain HTTP requests when credentials are configured" in {

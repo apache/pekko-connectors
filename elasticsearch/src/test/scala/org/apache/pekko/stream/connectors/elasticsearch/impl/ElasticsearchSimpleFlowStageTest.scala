@@ -17,13 +17,15 @@ import org.apache.pekko
 import pekko.NotUsed
 import pekko.actor.ActorSystem
 import pekko.http.scaladsl.{ Http, HttpExt }
+import pekko.http.scaladsl.model.{ ContentTypes, HttpEntity, HttpRequest, HttpResponse }
 import pekko.stream.Materializer
 import pekko.stream.connectors.elasticsearch.{ StringMessageWriter, _ }
 import pekko.stream.connectors.testkit.scaladsl.LogCapturing
 import pekko.stream.scaladsl.Keep
 import pekko.stream.testkit.scaladsl.{ TestSink, TestSource }
-import pekko.testkit.TestKit
+import pekko.testkit.{ TestKit, TestProbe }
 import org.scalatest.BeforeAndAfterAll
+import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.wordspec.AnyWordSpecLike
 
 import scala.concurrent.ExecutionContext.Implicits.global
@@ -32,6 +34,7 @@ class ElasticsearchSimpleFlowStageTest
     extends TestKit(ActorSystem("elasticsearchtest"))
     with AnyWordSpecLike
     with BeforeAndAfterAll
+    with ScalaFutures
     with LogCapturing {
 
   implicit val mat: Materializer = Materializer(system)
@@ -70,6 +73,56 @@ class ElasticsearchSimpleFlowStageTest
         downstream.request(1)
         downstream.expectNextN(1)
         downstream.expectComplete()
+      }
+    }
+    "the base URL has a path" should {
+      def bulkRequestPath(allowExplicitIndex: Boolean): String = {
+        val requestPaths = TestProbe()
+        val bulkResponse =
+          """{"took":1,"errors":false,"items":[""" +
+          """{"index":{"_id":"1","status":201}},""" +
+          """{"index":{"_id":"2","status":201}},""" +
+          """{"index":{"_id":"3","status":201}}]}"""
+        val binding = http
+          .newServerAt("localhost", 0)
+          .bindSync { (request: HttpRequest) =>
+            request.discardEntityBytes()
+            requestPaths.ref ! request.uri.path.toString
+            HttpResponse(entity = HttpEntity(ContentTypes.`application/json`, bulkResponse))
+          }
+          .futureValue
+        val baseUrl = s"http://localhost:${binding.localAddress.getPort}/elasticsearch"
+
+        try {
+          val (upstream, downstream) =
+            TestSource[(Seq[WriteMessage[String, NotUsed]], Seq[WriteResult[String, NotUsed]])]()
+              .via(
+                new impl.ElasticsearchSimpleFlowStage[String, NotUsed](
+                  ElasticsearchParams.V7("es-simple-flow-index"),
+                  settings
+                    .withConnection(ElasticsearchConnectionSettings(baseUrl))
+                    .withAllowExplicitIndex(allowExplicitIndex),
+                  writer))
+              .toMat(TestSink())(Keep.both)
+              .run()
+
+          upstream.sendNext(dummyMessages)
+          upstream.sendComplete()
+
+          downstream.request(1)
+          val requestPath = requestPaths.expectMsgType[String]
+          assert(downstream.expectNext().forall(_.success))
+          downstream.expectComplete()
+          requestPath
+        } finally binding.unbind().futureValue
+      }
+
+      "keep that path as a prefix of the bulk endpoint" in {
+        assert(bulkRequestPath(allowExplicitIndex = true) == "/elasticsearch/_bulk")
+      }
+
+      "keep that path as a prefix of the index specific bulk endpoint" in {
+        assert(bulkRequestPath(allowExplicitIndex = false) == "/elasticsearch/es-simple-flow-index/_bulk")
       }
     }
     "client cannot connect to ES" should {

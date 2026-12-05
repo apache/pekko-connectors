@@ -46,6 +46,18 @@ import scala.concurrent.Future
     else if (connectionSettings.allowInsecureCredentialsTransport) Right(Some(insecureCredentialsMessage(scheme)))
     else Left(insecureCredentialsMessage(scheme))
 
+  /**
+   * Resolves an API path against the base URI, keeping any path of the base URI as a prefix,
+   * e.g. `https://host:9200/elasticsearch` and `/_bulk` give `https://host:9200/elasticsearch/_bulk`.
+   */
+  private[impl] def resolveUri(baseUri: Uri, path: Uri.Path): Uri = {
+    val basePath = baseUri.path
+    val resolvedPath =
+      if (basePath.endsWithSlash && path.startsWithSlash) basePath ++ path.tail
+      else basePath ++ path
+    baseUri.withPath(resolvedPath)
+  }
+
   def executeRequest(
       request: HttpRequest,
       connectionSettings: ElasticsearchConnectionSettings)(implicit http: HttpExt): Future[HttpResponse] = {

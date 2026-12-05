@@ -16,13 +16,15 @@ package org.apache.pekko.stream.connectors.elasticsearch.impl
 import org.apache.pekko
 import pekko.actor.ActorSystem
 import pekko.http.scaladsl.{ Http, HttpExt }
+import pekko.http.scaladsl.model.{ ContentTypes, HttpEntity, HttpRequest, HttpResponse }
 import pekko.stream.Materializer
 import pekko.stream.connectors.elasticsearch._
 import pekko.stream.connectors.testkit.scaladsl.LogCapturing
 import pekko.stream.scaladsl.{ Keep, Source }
 import pekko.stream.testkit.scaladsl.TestSink
-import pekko.testkit.TestKit
+import pekko.testkit.{ TestKit, TestProbe }
 import org.scalatest.BeforeAndAfterAll
+import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.wordspec.AnyWordSpecLike
 
 import scala.concurrent.ExecutionContext.Implicits.global
@@ -31,12 +33,44 @@ class ElasticsearchSourcStageTest
     extends TestKit(ActorSystem("elasticsearchSourceStagetest"))
     with AnyWordSpecLike
     with BeforeAndAfterAll
+    with ScalaFutures
     with LogCapturing {
 
   implicit val mat: Materializer = Materializer(system)
   implicit val http: HttpExt = Http()
 
   "ElasticsearchSourceStage" when {
+    "the base URL has a path" should {
+      "keep that path as a prefix of the search endpoint" in {
+        val requestPaths = TestProbe()
+        val binding = http
+          .newServerAt("localhost", 0)
+          .bindSync { (request: HttpRequest) =>
+            request.discardEntityBytes()
+            requestPaths.ref ! request.uri.path.toString
+            HttpResponse(entity = HttpEntity(ContentTypes.`application/json`, "{}"))
+          }
+          .futureValue
+        val baseUrl = s"http://localhost:${binding.localAddress.getPort}/elasticsearch"
+
+        try {
+          val downstream = Source
+            .fromGraph(
+              new impl.ElasticsearchSourceStage[String](
+                ElasticsearchParams.V7("es-simple-flow-index"),
+                Map("query" -> """{ "match_all":{}}"""),
+                ElasticsearchSourceSettings(ElasticsearchConnectionSettings(baseUrl)),
+                // an empty result ends the stream after the first search request
+                (_: String) => ScrollResponse(None, Some(ScrollResult[String](None, Seq.empty)))))
+            .toMat(TestSink())(Keep.right)
+            .run()
+
+          downstream.request(1)
+          requestPaths.expectMsg("/elasticsearch/es-simple-flow-index/_search")
+          downstream.expectComplete()
+        } finally binding.unbind().futureValue
+      }
+    }
     "client cannot connect to ES" should {
       "stop the stream" in {
         val downstream = Source
