@@ -46,7 +46,7 @@ Java
 
 | Parameter           | Default | Description                                                         |
 | --------------------| ------- | ------------------------------------------------------------------- |
-| baseUrl             | Empty   | The base URL of Opensearch. Should not include a trailing slash. |
+| baseUrl             | Empty   | The base URL of Opensearch. Should not include a trailing slash. A path in the base URL (e.g. `https://host:9200/opensearch`) is kept as a prefix of all request paths. |
 | username            | None    | The username to authenticate with                                   |
 | password            | None    | The password to authenticate with                                   |
 | headers             | None    | List of headers that should be sent with the http request.          |

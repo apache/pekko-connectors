@@ -124,10 +124,8 @@ private[elasticsearch] final class ElasticsearchSourceLogic[T](
   private var pullIsWaitingForData = false
   private var dataReady: Option[ScrollResponse[T]] = None
 
-  def prepareUri(path: Path): Uri = {
-    Uri(settings.connection.baseUrl)
-      .withPath(path)
-  }
+  def prepareUri(path: Path): Uri =
+    ElasticsearchApi.resolveUri(Uri(settings.connection.baseUrl), path)
 
   def sendScrollScanRequest(): Unit =
     try {
