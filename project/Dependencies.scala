@@ -421,7 +421,7 @@ object Dependencies {
 
   val MongoDb = Seq(
     libraryDependencies ++= Seq(
-      "org.mongodb.scala" %% "mongo-scala-driver" % "5.15.0"))
+      "org.mongodb.scala" %% "mongo-scala-driver" % "5.16.0"))
 
   val Mqtt = Seq(
     libraryDependencies ++= Seq(
