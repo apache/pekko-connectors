@@ -28,7 +28,7 @@ object Dependencies {
 
   val AvroVersion = "1.12.2"
 
-  val AwsSdk2Version = "2.59.16"
+  val AwsSdk2Version = "2.60.0"
 
   val NettyVersion = "4.2.21.Final"
 
