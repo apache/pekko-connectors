@@ -329,6 +329,18 @@ class MqttCodecSpec extends AnyWordSpec with Matchers with LogCapturing {
       bytes.iterator.decodeControlPacket(MaxPacketSize) shouldBe Right(packet)
     }
 
+    "use the MQTT 3.1.1 payload QoS values for SUBSCRIBE" in {
+      val id = PacketId(0x1234)
+      val filters =
+        List("a" -> SubscribeQoSFlags.QoSAtLeastOnceDelivery, "b" -> SubscribeQoSFlags.QoSExactlyOnceDelivery)
+      val wire = ByteString(0x82, 0x0A, 0x12, 0x34, 0x00, 0x01, 0x61, 0x01, 0x00, 0x01, 0x62, 0x02)
+
+      Subscribe(filters).encode(ByteString.newBuilder, id).result() shouldBe wire
+      wire.iterator.decodeControlPacket(MaxPacketSize) should matchPattern {
+        case Right(Subscribe(`id`, `filters`)) =>
+      }
+    }
+
     "bad subscribe message when decoding subscribe packets given bad QoS" in {
       val bsb: ByteStringBuilder = ByteString.newBuilder
       val packet = Subscribe(
@@ -362,6 +374,14 @@ class MqttCodecSpec extends AnyWordSpec with Matchers with LogCapturing {
       val bytes = packet.encode(bsb).result()
       bytes.size shouldBe 6
       bytes.iterator.decodeControlPacket(MaxPacketSize) shouldBe Right(packet)
+    }
+
+    "use the MQTT 3.1.1 return codes for SUBACK" in {
+      val ack = SubAck(PacketId(0x1234), List(SubscribeQoSFlags.QoSAtLeastOnceDelivery, SubscribeQoSFlags.QoSFailure))
+      val wire = ByteString(0x90, 0x04, 0x12, 0x34, 0x01, 0x80)
+
+      ack.encode(ByteString.newBuilder).result() shouldBe wire
+      wire.iterator.decodeControlPacket(MaxPacketSize) shouldBe Right(ack)
     }
 
     "regular sub ack message when decoding sub ack packets given failure QoS" in {
@@ -404,6 +424,14 @@ class MqttCodecSpec extends AnyWordSpec with Matchers with LogCapturing {
       val bytes = packet.encode(bsb).result()
       bytes.size shouldBe 4
       bytes.iterator.decodeControlPacket(MaxPacketSize) shouldBe Right(packet)
+    }
+
+    "use the MQTT 3.1.1 fixed header for UNSUBACK" in {
+      val ack = UnsubAck(PacketId(0x1234))
+      val wire = ByteString(0xB0, 0x02, 0x12, 0x34)
+
+      ack.encode(ByteString.newBuilder).result() shouldBe wire
+      wire.iterator.decodeControlPacket(MaxPacketSize) shouldBe Right(ack)
     }
 
     "underflow when decoding unsubscribe ack packets" in {
