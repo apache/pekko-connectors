@@ -23,6 +23,9 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.parquet.avro.AvroParquetWriter;
 import org.apache.parquet.hadoop.ParquetWriter;
 import org.apache.parquet.hadoop.util.HadoopInputFile;
+// #init-flow
+import org.apache.parquet.hadoop.util.HadoopOutputFile;
+// #init-flow
 import java.io.IOException;
 // #init-reader
 import org.apache.parquet.hadoop.ParquetReader;
@@ -60,15 +63,12 @@ public class Examples {
 
   // #init-source
 
-  @SuppressWarnings("deprecation")
   public Examples() throws IOException {
 
     // #init-flow
+    HadoopOutputFile output = HadoopOutputFile.fromPath(new Path("./output.parquet"), conf);
     ParquetWriter<GenericRecord> writer =
-        AvroParquetWriter.<GenericRecord>builder(new Path("./test.parquet"))
-            .withConf(conf)
-            .withSchema(schema)
-            .build();
+        AvroParquetWriter.<GenericRecord>builder(output).withConf(conf).withSchema(schema).build();
 
     Flow<GenericRecord, GenericRecord, NotUsed> flow = AvroParquetFlow.create(writer);
 
