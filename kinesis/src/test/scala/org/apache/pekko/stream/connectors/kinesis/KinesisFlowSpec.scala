@@ -24,7 +24,7 @@ import pekko.stream.testkit.scaladsl.{ TestSink, TestSource }
 import pekko.stream.testkit.scaladsl.StreamTestKit.assertAllStagesStopped
 import pekko.util.ByteString
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.when
+import org.mockito.Mockito.{ verify, when }
 import org.mockito.invocation.InvocationOnMock
 import org.mockito.stubbing.Answer
 import org.scalatest.wordspec.AnyWordSpec
@@ -66,13 +66,26 @@ class KinesisFlowSpec extends AnyWordSpec with Matchers with KinesisMock with Lo
       }
     }
 
-    "compute payload size" in {
-      val r = PutRecordsRequestEntry
-        .builder()
-        .partitionKey("")
-        .data(SdkBytes.fromByteBuffer(ByteString("data").asByteBuffer))
-        .build()
-      KinesisFlow.getPayloadByteSize((r, "")) shouldBe 4
+    "submit records without a caller-supplied partition key" in assertAllStagesStopped {
+      new Settings with KinesisFlowProbe with WithPutRecordsSuccess {
+        val auto = PutRecordsRequestEntry.builder().data(record.data).build()
+        sourceProbe.sendNext(auto)
+        sinkProbe.requestNext() shouldBe publishedRecord
+        verify(amazonKinesisAsync).putRecords(PutRecordsRequest.builder().streamName(streamName).records(auto).build())
+        sourceProbe.sendComplete()
+        sinkProbe.expectComplete()
+      }
+    }
+
+    "count raw data and the UTF-8 partition key towards the byte throttle" in {
+      val data = SdkBytes.fromByteBuffer(ByteString("data").asByteBuffer)
+      val cases = Seq((null: String) -> 4, "" -> 4, "key" -> 7, "é" -> 6, "水" -> 7, "😀" -> 8)
+      cases.foreach { case (key, expectedBytes) =>
+        val record = PutRecordsRequestEntry.builder().partitionKey(key).data(data).build()
+        withClue(s"partition key [$key]: ") {
+          KinesisFlow.getPayloadByteSize((record, ())) shouldBe expectedBytes
+        }
+      }
     }
   }
 

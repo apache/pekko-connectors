@@ -14,6 +14,7 @@
 package org.apache.pekko.stream.connectors.kinesis.scaladsl
 
 import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
 import org.apache.pekko
 import pekko.NotUsed
 import pekko.annotation.InternalApi
@@ -105,7 +106,10 @@ object KinesisFlow {
     result.records.asScala.toList.zip(entries).map { case (res, (_, t)) => (res, t) }
 
   private[kinesis] def getPayloadByteSize[T](record: (PutRecordsRequestEntry, T)): Int = record match {
-    case (request, _) => request.partitionKey.length + request.data.asByteArrayUnsafe.length
+    case (request, _) =>
+      val key = request.partitionKey
+      val keyBytes = if (key == null) 0 else key.getBytes(StandardCharsets.UTF_8).length
+      request.data.asByteArrayUnsafe.length + keyBytes
   }
 
   def byPartitionAndData(
