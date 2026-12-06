@@ -151,6 +151,13 @@ object Common extends AutoPlugin {
       val apiVersion = if (isSnapshot.value) "current" else version.value
       Some(url(s"https://pekko.apache.org/api/pekko-connectors/$apiVersion/"))
     },
+    releaseNotesURL := {
+      val v = version.value
+      // Only final and milestone artifact versions have published release notes.
+      if (!isSnapshot.value && v.matches("""[0-9]+\.[0-9]+\.[0-9]+(?:-M[0-9]+)?"""))
+        Some(url(s"https://pekko.apache.org/docs/pekko-connectors/$v/release-notes/index.html"))
+      else None
+    },
     // SemanticDB must retain unused-import diagnostics for OrganizeImports.
     // Informational diagnostics also work when the normal build treats warnings as errors.
     scalacOptions ++= {
