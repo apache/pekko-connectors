@@ -167,15 +167,14 @@ private[elasticsearch] final class ElasticsearchSourceLogic[T](
 
           val searchBody = ElasticsearchSourceStage.buildSearchBody(completeParams)
 
-          val endpoint: String = settings.apiVersion match {
-            case ApiVersion.V5                                 => s"/${elasticsearchParams.indexName}/${elasticsearchParams.typeName.get}/_search"
-            case ApiVersion.V7 | ApiVersion.V8 | ApiVersion.V9 =>
-              s"/${elasticsearchParams.indexName}/_search"
-            case OpensearchApiVersion.V1 => s"/${elasticsearchParams.indexName}/_search"
-            case other                   => throw new IllegalArgumentException(s"API version $other is not supported")
+          val indexPath = Path / elasticsearchParams.indexName
+          val searchTarget = settings.apiVersion match {
+            case ApiVersion.V5                                                           => indexPath / elasticsearchParams.typeName.get
+            case ApiVersion.V7 | ApiVersion.V8 | ApiVersion.V9 | OpensearchApiVersion.V1 => indexPath
+            case other                                                                   => throw new IllegalArgumentException(s"API version $other is not supported")
           }
 
-          val uri = prepareUri(Path(endpoint))
+          val uri = prepareUri(searchTarget / "_search")
             .withQuery(Uri.Query(queryParams))
 
           val request = HttpRequest(HttpMethods.POST)

@@ -76,7 +76,7 @@ class ElasticsearchSimpleFlowStageTest
       }
     }
     "the base URL has a path" should {
-      def bulkRequestPath(allowExplicitIndex: Boolean): String = {
+      def bulkRequestPath(allowExplicitIndex: Boolean, indexName: String = "es-simple-flow-index"): String = {
         val requestPaths = TestProbe()
         val bulkResponse =
           """{"took":1,"errors":false,"items":[""" +
@@ -98,7 +98,7 @@ class ElasticsearchSimpleFlowStageTest
             TestSource[(Seq[WriteMessage[String, NotUsed]], Seq[WriteResult[String, NotUsed]])]()
               .via(
                 new impl.ElasticsearchSimpleFlowStage[String, NotUsed](
-                  ElasticsearchParams.V7("es-simple-flow-index"),
+                  ElasticsearchParams.V7(indexName),
                   settings
                     .withConnection(ElasticsearchConnectionSettings(baseUrl))
                     .withAllowExplicitIndex(allowExplicitIndex),
@@ -123,6 +123,10 @@ class ElasticsearchSimpleFlowStageTest
 
       "keep that path as a prefix of the index specific bulk endpoint" in {
         assert(bulkRequestPath(allowExplicitIndex = false) == "/elasticsearch/es-simple-flow-index/_bulk")
+      }
+
+      "send percent sequences in an index name literally" in {
+        assert(bulkRequestPath(allowExplicitIndex = false, indexName = "logs%61") == "/elasticsearch/logs%2561/_bulk")
       }
     }
     "client cannot connect to ES" should {
