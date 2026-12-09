@@ -222,7 +222,7 @@ object Dependencies {
   val Ftp = Seq(
     libraryDependencies ++= Seq(
       "commons-net" % "commons-net" % "3.13.0",
-      "com.hierynomus" % "sshj" % "0.41.2",
+      "com.hierynomus" % "sshj" % "0.50.0",
       "org.slf4j" % "slf4j-api" % Slf4jVersion % Test,
       "ch.qos.logback" % "logback-classic" % LogbackVersion % Test) ++ Mockito)
 
