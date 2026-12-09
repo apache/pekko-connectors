@@ -64,7 +64,7 @@ object Dependencies {
   val Couchbase3Version = "3.6.4"
   val CouchbaseVersionForDocs = "2.7"
 
-  val GoogleAuthVersion = "1.58.0"
+  val GoogleAuthVersion = "1.59.0"
   val JwtScalaVersion = "12.0.0"
   val Log4jVersion = "2.26.1"
 
