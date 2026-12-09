@@ -59,6 +59,7 @@ object Dependencies {
   val scalaTestScalaCheckArtifact = s"scalacheck-${scalaTestPlusScalaCheckVersion(scalaCheckVersion)}"
   val scalaTestScalaCheckVersion = s"$ScalaTestVersion.0"
   val scalaTestMockitoVersion = s"$ScalaTestVersion.0"
+  val BouncyCastleVersion = "1.87"
 
   val CouchbaseVersion = "2.7.23"
   val Couchbase3Version = "3.6.4"
@@ -222,7 +223,10 @@ object Dependencies {
   val Ftp = Seq(
     libraryDependencies ++= Seq(
       "commons-net" % "commons-net" % "3.13.0",
-      "com.hierynomus" % "sshj" % "0.41.2",
+      "com.hierynomus" % "sshj" % "0.50.0",
+      // sshj no longer depends on Bouncy Castle but needs it to decrypt the legacy PEM encrypted test key
+      "org.bouncycastle" % "bcprov-jdk18on" % BouncyCastleVersion % Test,
+      "org.bouncycastle" % "bcpkix-jdk18on" % BouncyCastleVersion % Test,
       "org.slf4j" % "slf4j-api" % Slf4jVersion % Test,
       "ch.qos.logback" % "logback-classic" % LogbackVersion % Test) ++ Mockito)
 

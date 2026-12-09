@@ -55,6 +55,17 @@ For connection via a proxy, please provide an instance of `java.net.Proxy` by us
 
 For connection using a private key, please provide an instance of @scaladoc[SftpIdentity](org.apache.pekko.stream.connectors.ftp.SftpIdentity) to @scaladoc[SftpSettings](org.apache.pekko.stream.connectors.ftp.SftpSettings).
 
+@@@ note
+
+The SFTP support uses [sshj](https://github.com/hierynomus/sshj), which no longer has a dependency on Bouncy Castle.
+Without Bouncy Castle, sshj cannot decrypt passphrase protected private keys in the legacy PEM format (keys that
+start with `-----BEGIN RSA PRIVATE KEY-----` and have a `Proc-Type: 4,ENCRYPTED` header) and logging in with such a
+key fails with an `FtpAuthenticationException`. If you use keys like this, add `org.bouncycastle:bcprov-jdk18on` and
+`org.bouncycastle:bcpkix-jdk18on` to your own dependencies, or convert the key to the OpenSSH format, for example
+with `ssh-keygen -p -f <key file>`.
+
+@@@
+
 In order to use a custom SSH client for SFTP please provide an instance of [SSHClient](https://www.javadoc.io/doc/com.hierynomus/sshj/0.27.0/net/schmizz/sshj/SSHClient.html).
 
 Scala
