@@ -30,7 +30,7 @@ object Dependencies {
 
   val AwsSdk2Version = "2.60.2"
 
-  val NettyVersion = "4.2.21.Final"
+  val NettyVersion = "4.2.22.Final"
 
   // Sync with plugins.sbt
   val PekkoGrpcBinaryVersion = "2.0"
