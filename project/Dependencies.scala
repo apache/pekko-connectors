@@ -59,7 +59,7 @@ object Dependencies {
   val scalaTestScalaCheckArtifact = s"scalacheck-${scalaTestPlusScalaCheckVersion(scalaCheckVersion)}"
   val scalaTestScalaCheckVersion = s"$ScalaTestVersion.0"
   val scalaTestMockitoVersion = s"$ScalaTestVersion.0"
-  val BouncyCastleVersion = "1.84"
+  val BouncyCastleVersion = "1.87"
 
   val CouchbaseVersion = "2.7.23"
   val Couchbase3Version = "3.6.4"
