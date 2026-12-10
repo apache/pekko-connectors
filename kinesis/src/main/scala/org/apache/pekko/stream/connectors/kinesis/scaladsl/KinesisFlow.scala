@@ -108,8 +108,29 @@ object KinesisFlow {
   private[kinesis] def getPayloadByteSize[T](record: (PutRecordsRequestEntry, T)): Int = record match {
     case (request, _) =>
       val key = request.partitionKey
-      val keyBytes = if (key == null) 0 else key.getBytes(StandardCharsets.UTF_8).length
+      val keyBytes = if (key == null) 0 else utf8Length(key)
       request.data.asByteArrayUnsafe.length + keyBytes
+  }
+
+  private def utf8Length(key: String): Int = {
+    var bytes = 0
+    var index = 0
+    val length = key.length
+    while (index < length) {
+      val c = key.charAt(index)
+      if (c < 0x80) bytes += 1
+      else if (c < 0x800) bytes += 2
+      else if (!Character.isSurrogate(c)) bytes += 3
+      else if (index + 1 < length && Character.isSurrogatePair(c, key.charAt(index + 1))) {
+        bytes += 4
+        index += 1
+      } else {
+        // Keep the JDK's replacement behavior for malformed UTF-16 keys.
+        return key.getBytes(StandardCharsets.UTF_8).length
+      }
+      index += 1
+    }
+    bytes
   }
 
   def byPartitionAndData(

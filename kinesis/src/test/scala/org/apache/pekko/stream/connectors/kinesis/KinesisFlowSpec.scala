@@ -13,6 +13,7 @@
 
 package org.apache.pekko.stream.connectors.kinesis
 
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.CompletableFuture
 
 import org.apache.pekko
@@ -79,12 +80,25 @@ class KinesisFlowSpec extends AnyWordSpec with Matchers with KinesisMock with Lo
 
     "count raw data and the UTF-8 partition key towards the byte throttle" in {
       val data = SdkBytes.fromByteBuffer(ByteString("data").asByteBuffer)
-      val cases = Seq((null: String) -> 4, "" -> 4, "key" -> 7, "é" -> 6, "水" -> 7, "😀" -> 8)
+      val cases = Seq(
+        (null: String) -> 4, "" -> 4, "key" -> 7, "é" -> 6, "水" -> 7, "😀" -> 8,
+        "é水😀" -> 13, "😀😀" -> 12)
       cases.foreach { case (key, expectedBytes) =>
         val record = PutRecordsRequestEntry.builder().partitionKey(key).data(data).build()
         withClue(s"partition key [$key]: ") {
           KinesisFlow.getPayloadByteSize((record, ())) shouldBe expectedBytes
         }
+      }
+    }
+
+    "match the JDK byte count for unpaired surrogates in partition keys" in {
+      val high = Character.MIN_HIGH_SURROGATE
+      val low = Character.MIN_LOW_SURROGATE
+      val data = SdkBytes.fromByteBuffer(ByteString("data").asByteBuffer)
+      val cases = Seq(high.toString, low.toString, s"a${high}é", s"${low}😀", s"${high}${high}${low}", s"😀$high")
+      cases.foreach { key =>
+        val record = PutRecordsRequestEntry.builder().partitionKey(key).data(data).build()
+        KinesisFlow.getPayloadByteSize((record, ())) shouldBe (4 + key.getBytes(StandardCharsets.UTF_8).length)
       }
     }
   }
