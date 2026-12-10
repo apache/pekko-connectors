@@ -23,9 +23,7 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.parquet.avro.AvroParquetWriter;
 import org.apache.parquet.hadoop.ParquetWriter;
 import org.apache.parquet.hadoop.util.HadoopInputFile;
-// #init-flow
 import org.apache.parquet.hadoop.util.HadoopOutputFile;
-// #init-flow
 import java.io.IOException;
 // #init-reader
 import org.apache.parquet.hadoop.ParquetReader;
