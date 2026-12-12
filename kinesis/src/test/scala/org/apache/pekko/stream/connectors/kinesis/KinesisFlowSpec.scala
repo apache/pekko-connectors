@@ -82,7 +82,9 @@ class KinesisFlowSpec extends AnyWordSpec with Matchers with KinesisMock with Lo
       val data = SdkBytes.fromByteBuffer(ByteString("data").asByteBuffer)
       val cases = Seq(
         (null: String) -> 4, "" -> 4, "key" -> 7, "é" -> 6, "水" -> 7, "😀" -> 8,
-        "é水😀" -> 13, "😀😀" -> 12)
+        "é水😀" -> 13, "😀😀" -> 12,
+        // Check the two-/three-byte boundary and keep canonically equivalent keys distinct.
+        "\u07ff" -> 6, "\u0800" -> 7, "e\u0301" -> 7, ("水" * 256) -> 772)
       cases.foreach { case (key, expectedBytes) =>
         val record = PutRecordsRequestEntry.builder().partitionKey(key).data(data).build()
         withClue(s"partition key [$key]: ") {
