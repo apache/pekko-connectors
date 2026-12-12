@@ -20,7 +20,7 @@ import pekko.annotation.{ ApiMayChange, InternalApi }
 import pekko.http.scaladsl.{ Http, HttpExt }
 import pekko.stream.connectors.elasticsearch.{ impl, _ }
 import pekko.stream.scaladsl.{ Flow, FlowWithContext, RetryFlow }
-import spray.json._
+import com.github.plokhotnyuk.jsoniter_scala.core.{ writeToString, JsonValueCodec }
 
 import scala.concurrent.ExecutionContextExecutor
 
@@ -34,11 +34,11 @@ object ElasticsearchFlow {
    * The result status is port of the [[pekko.stream.connectors.elasticsearch.WriteResult WriteResult]] and must be checked for
    * successful execution.
    *
-   * This factory method requires an implicit Spray JSON writer for `T`.
+   * This factory method requires an implicit jsoniter-scala codec for `T`.
    */
   def create[T](elasticsearchParams: ElasticsearchParams, settings: WriteSettingsBase[?, ?])(
-      implicit sprayJsonWriter: JsonWriter[T]): Flow[WriteMessage[T, NotUsed], WriteResult[T, NotUsed], NotUsed] =
-    create[T](elasticsearchParams, settings, new SprayJsonWriter[T]()(sprayJsonWriter))
+      implicit codec: JsonValueCodec[T]): Flow[WriteMessage[T, NotUsed], WriteResult[T, NotUsed], NotUsed] =
+    create[T](elasticsearchParams, settings, new JsoniterScalaWriter[T]()(codec))
 
   /**
    * Create a flow to update Elasticsearch with [[pekko.stream.connectors.elasticsearch.WriteMessage WriteMessage]]s containing type `T`.
@@ -60,11 +60,11 @@ object ElasticsearchFlow {
    * The result status is part of the [[pekko.stream.connectors.elasticsearch.WriteResult WriteResult]] and must be checked for
    * successful execution.
    *
-   * This factory method requires an implicit Spray JSON writer for `T`.
+   * This factory method requires an implicit jsoniter-scala codec for `T`.
    */
   def createWithPassThrough[T, C](elasticsearchParams: ElasticsearchParams, settings: WriteSettingsBase[?, ?])(
-      implicit sprayJsonWriter: JsonWriter[T]): Flow[WriteMessage[T, C], WriteResult[T, C], NotUsed] =
-    createWithPassThrough[T, C](elasticsearchParams, settings, new SprayJsonWriter[T]()(sprayJsonWriter))
+      implicit codec: JsonValueCodec[T]): Flow[WriteMessage[T, C], WriteResult[T, C], NotUsed] =
+    createWithPassThrough[T, C](elasticsearchParams, settings, new JsoniterScalaWriter[T]()(codec))
 
   /**
    * Create a flow to update Elasticsearch with [[pekko.stream.connectors.elasticsearch.WriteMessage WriteMessage]]s containing type `T`
@@ -88,12 +88,12 @@ object ElasticsearchFlow {
    * The result status is part of the `Seq[WriteResult]`
    * and must be checked for successful execution.
    *
-   * This factory method requires an implicit Spray JSON writer for `T`.
+   * This factory method requires an implicit jsoniter-scala codec for `T`.
    */
   def createBulk[T, C](elasticsearchParams: ElasticsearchParams, settings: WriteSettingsBase[?, ?])(
-      implicit sprayJsonWriter: JsonWriter[T])
+      implicit codec: JsonValueCodec[T])
       : Flow[Seq[WriteMessage[T, C]], Seq[WriteResult[T, C]], NotUsed] =
-    createBulk[T, C](elasticsearchParams, settings, new SprayJsonWriter[T]()(sprayJsonWriter))
+    createBulk[T, C](elasticsearchParams, settings, new JsoniterScalaWriter[T]()(codec))
 
   /**
    * Create a flow to update Elasticsearch with
@@ -115,13 +115,13 @@ object ElasticsearchFlow {
    * The result status is part of the [[pekko.stream.connectors.elasticsearch.WriteResult WriteResult]] and must be checked for
    * successful execution.
    *
-   * This factory method requires an implicit Spray JSON writer for `T`.
+   * This factory method requires an implicit jsoniter-scala codec for `T`.
    */
   @ApiMayChange
   def createWithContext[T, C](elasticsearchParams: ElasticsearchParams, settings: WriteSettingsBase[?, ?])(
-      implicit sprayJsonWriter: JsonWriter[T])
+      implicit codec: JsonValueCodec[T])
       : FlowWithContext[WriteMessage[T, NotUsed], C, WriteResult[T, C], C, NotUsed] =
-    createWithContext[T, C](elasticsearchParams, settings, new SprayJsonWriter[T]()(sprayJsonWriter))
+    createWithContext[T, C](elasticsearchParams, settings, new JsoniterScalaWriter[T]()(codec))
 
   /**
    * Create a flow to update Elasticsearch with [[pekko.stream.connectors.elasticsearch.WriteMessage WriteMessage]]s containing type `T`
@@ -222,8 +222,8 @@ object ElasticsearchFlow {
       .mapMaterializedValue(_ => NotUsed)
   }
 
-  private final class SprayJsonWriter[T](implicit writer: JsonWriter[T]) extends MessageWriter[T] {
-    override def convert(message: T): String = message.toJson.compactPrint
+  private final class JsoniterScalaWriter[T](implicit codec: JsonValueCodec[T]) extends MessageWriter[T] {
+    override def convert(message: T): String = writeToString(message)
   }
 
 }

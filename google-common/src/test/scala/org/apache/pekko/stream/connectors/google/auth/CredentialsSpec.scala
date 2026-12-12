@@ -79,7 +79,10 @@ class CredentialsSpec
 
       // this is the routine case: `gcloud auth application-default login` writes a user access file,
       // and the application-default provider tries the service account parser against it first
-      an[Exception] should be thrownBy ServiceAccountCredentials(config, Set("a-scope"))
+      val failure = the[Exception] thrownBy ServiceAccountCredentials(config, Set("a-scope"))
+      // the file that could not be read holds credentials, so the failure must not quote it
+      (failure.getMessage should not).include("a-secret")
+      (failure.getMessage should not).include("a-token")
     }
   }
 
@@ -107,7 +110,9 @@ class CredentialsSpec
            |path = "$path"
         """.stripMargin)
 
-      an[Exception] should be thrownBy UserAccessCredentials(config)
+      val failure = the[Exception] thrownBy UserAccessCredentials(config)
+      // the file that could not be read holds credentials, so the failure must not quote it
+      (failure.getMessage should not).include("a-key")
     }
   }
 

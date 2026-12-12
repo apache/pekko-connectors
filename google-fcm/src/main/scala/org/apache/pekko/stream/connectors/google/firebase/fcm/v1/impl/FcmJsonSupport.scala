@@ -13,11 +13,14 @@
 
 package org.apache.pekko.stream.connectors.google.firebase.fcm.v1.impl
 
+import java.nio.charset.StandardCharsets
+
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport
+import com.github.plokhotnyuk.jsoniter_scala.core.{ readFromArray, JsonReader, JsonValueCodec, JsonWriter }
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 import org.apache.pekko
 import pekko.annotation.InternalApi
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport
 import pekko.stream.connectors.google.firebase.fcm.v1.models._
-import spray.json._
 
 /**
  * INTERNAL API
@@ -29,230 +32,132 @@ private[fcm] case class FcmSend(validate_only: Boolean, message: FcmNotification
  * INTERNAL API
  */
 @InternalApi
-private[fcm] object FcmJsonSupport extends DefaultJsonProtocol with SprayJsonSupport {
+private[fcm] object FcmJsonSupport extends JsoniterScalaSupport {
 
-  // custom formatters
-  implicit object FcmSuccessResponseJsonFormat extends RootJsonFormat[FcmSuccessResponse] {
-    def write(c: FcmSuccessResponse): JsValue = JsString(c.name)
+  /** JSON that is kept as the text it was given as, rather than as a value of the model. */
+  private final case class RawJson(json: String)
 
-    def read(value: JsValue) = value match {
-      case JsObject(fields) if fields.contains("name") => FcmSuccessResponse(fields("name").convertTo[String])
-      case other                                       => throw DeserializationException(s"object containing `name` expected, but we get $other")
-    }
-  }
-  implicit object FcmErrorResponseJsonFormat extends RootJsonFormat[FcmErrorResponse] {
-    def write(c: FcmErrorResponse): JsValue = c.rawError.parseJson
-    def read(value: JsValue) = FcmErrorResponse(value.toString)
+  private val skippingCodec: JsonValueCodec[Unit] = new JsonValueCodec[Unit] {
+    override def decodeValue(in: JsonReader, default: Unit): Unit = in.skip()
+    override def encodeValue(x: Unit, out: JsonWriter): Unit = out.writeNull()
+    override def nullValue: Unit = ()
   }
 
-  implicit object FcmResponseFormat extends RootJsonReader[FcmResponse] {
-    def read(value: JsValue): FcmResponse = value match {
-      case JsObject(fields) if fields.keys.exists(_ == "name")       => value.convertTo[FcmSuccessResponse]
-      case JsObject(fields) if fields.keys.exists(_ == "error_code") => value.convertTo[FcmErrorResponse]
-      case other                                                     => throw DeserializationException(s"FcmResponse expected, but we get $other")
+  private implicit val rawJsonFormat: JsonValueCodec[RawJson] = new JsonValueCodec[RawJson] {
+    override def decodeValue(in: JsonReader, default: RawJson): RawJson = RawJson(text(in.readRawValAsBytes()))
+    override def encodeValue(x: RawJson, out: JsonWriter): Unit = {
+      val bytes = x.json.getBytes(StandardCharsets.UTF_8)
+      // fails unless the text is JSON, so that it cannot break the JSON that it is written into
+      readFromArray(bytes)(skippingCodec)
+      out.writeRawVal(bytes)
     }
+    override def nullValue: RawJson = null
   }
 
-  implicit object FcmOptionsFormat extends RootJsonFormat[FcmOption] {
-    def write(c: FcmOption): JsValue = c match {
-      case apns: ApnsFcmOptions       => apns.toJson
-      case webPush: WebPushFcmOptions => webPush.toJson
-      case main: FcmOptions           => main.toJson
-    }
-    def read(value: JsValue): FcmOption = value match {
-      case JsObject(fields) if fields.contains("image") => value.convertTo[ApnsFcmOptions]
-      case JsObject(fields) if fields.contains("link")  => value.convertTo[WebPushFcmOptions]
-      case JsObject(_)                                  => value.convertTo[FcmOptions]
-      case other: JsValue                               => throw DeserializationException(s"JsObject expected, but we get $other")
-    }
-  }
+  private def text(json: Array[Byte]): String = new String(json, StandardCharsets.UTF_8)
 
-  implicit object ApnsConfigJsonFormat extends RootJsonFormat[ApnsConfig] {
-    def write(c: ApnsConfig): JsObject = {
-      val fields = scala.collection.mutable.Map[String, JsValue]()
-      if (c.headers.isDefined) fields += "headers" -> c.headers.get.toJson
-      if (c.payload.isDefined) fields += "payload" -> c.payload.get.parseJson
-      if (c.fcm_options.isDefined) fields += "fcm_options" -> c.fcm_options.get.toJson
-      JsObject(fields.toMap)
-    }
-
-    def read(value: JsValue): ApnsConfig = {
-      val map = value.asJsObject
-      ApnsConfig(
-        headers =
-          if (map.fields.contains("headers")) Option(map.fields("headers").convertTo[Map[String, String]]) else None,
-        payload = if (map.fields.contains("payload")) Option(map.fields("payload").toString) else None,
-        fcm_options =
-          if (map.fields.contains("fcm_options")) Option(map.fields("fcm_options").convertTo[FcmOption]) else None)
-    }
-  }
-
-  implicit object WebPushConfigJsonFormat extends RootJsonFormat[WebPushConfig] {
-    def write(c: WebPushConfig): JsObject = {
-      val fields = scala.collection.mutable.Map[String, JsValue]()
-      if (c.headers.isDefined) fields += "headers" -> c.headers.get.toJson
-      if (c.data.isDefined) fields += "data" -> c.data.get.toJson
-      if (c.notification.isDefined) fields += "notification" -> c.notification.get.parseJson
-      if (c.fcm_options.isDefined) fields += "fcm_options" -> c.fcm_options.get.toJson
-      JsObject(fields.toMap)
-    }
-
-    def read(value: JsValue): WebPushConfig = {
-      val map = value.asJsObject
-      WebPushConfig(
-        headers =
-          if (map.fields.contains("headers")) Option(map.fields("headers").convertTo[Map[String, String]]) else None,
-        data = if (map.fields.contains("data")) Option(map.fields("data").convertTo[Map[String, String]]) else None,
-        notification = if (map.fields.contains("notification")) Option(map.fields("notification").toString) else None,
-        fcm_options =
-          if (map.fields.contains("fcm_options")) Option(map.fields("fcm_options").convertTo[FcmOption]) else None)
-    }
-  }
-
-  implicit object AndroidMessagePriorityFormat extends RootJsonFormat[AndroidMessagePriority] {
-    def write(c: AndroidMessagePriority): JsString =
-      c match {
-        case Normal => JsString("NORMAL")
-        case High   => JsString("HIGH")
+  /** A codec for a type that is written as the fields of a `J`. */
+  private def mapped[A <: AnyRef, J](codec: JsonValueCodec[J])(read: J => A, write: A => J): JsonValueCodec[A] =
+    new JsonValueCodec[A] {
+      override def decodeValue(in: JsonReader, default: A): A = {
+        val json = codec.decodeValue(in, codec.nullValue)
+        if (json == null) in.decodeError("expected a JSON object") else read(json)
       }
-
-    def read(value: JsValue): AndroidMessagePriority = value match {
-      case JsString("NORMAL") => Normal
-      case JsString("HIGH")   => High
-      case other              => throw DeserializationException(s"AndroidMessagePriority expected, but we get $other")
+      override def encodeValue(x: A, out: JsonWriter): Unit = codec.encodeValue(write(x), out)
+      override def nullValue: A = null.asInstanceOf[A]
     }
-  }
 
-  implicit object NotificationPriorityFormat extends RootJsonFormat[NotificationPriority] {
-    def write(c: NotificationPriority): JsString =
-      c match {
-        case PriorityMin     => JsString("PRIORITY_MIN")
-        case PriorityLow     => JsString("PRIORITY_LOW")
-        case PriorityDefault => JsString("PRIORITY_DEFAULT")
-        case PriorityHigh    => JsString("PRIORITY_HIGH")
-        case PriorityMax     => JsString("PRIORITY_MAX")
+  private def enumFormat[A <: AnyRef](name: String, values: (String, A)*): JsonValueCodec[A] =
+    new JsonValueCodec[A] {
+      override def decodeValue(in: JsonReader, default: A): A = {
+        val value = in.readString(null)
+        values.collectFirst { case (`value`, a) => a }.getOrElse(in.decodeError(s"$name expected, but we get $value"))
       }
-
-    def read(value: JsValue): NotificationPriority = value match {
-      case JsString("PRIORITY_MIN")     => PriorityMin
-      case JsString("PRIORITY_LOW")     => PriorityLow
-      case JsString("PRIORITY_DEFAULT") => PriorityDefault
-      case JsString("PRIORITY_HIGH")    => PriorityHigh
-      case JsString("PRIORITY_MAX")     => PriorityMax
-      case other                        => throw DeserializationException(s"NotificationPriority expected, but we get $other")
+      override def encodeValue(x: A, out: JsonWriter): Unit =
+        out.writeVal(values.collectFirst { case (value, `x`) => value }.get)
+      override def nullValue: A = null.asInstanceOf[A]
     }
+
+  implicit val FcmSuccessResponseJsonFormat: JsonValueCodec[FcmSuccessResponse] = JsonCodecMaker.make
+
+  /** The whole of the response is kept as the error, as the text that was sent. */
+  implicit val FcmErrorResponseJsonFormat: JsonValueCodec[FcmErrorResponse] = new JsonValueCodec[FcmErrorResponse] {
+    override def decodeValue(in: JsonReader, default: FcmErrorResponse): FcmErrorResponse =
+      FcmErrorResponse(text(in.readRawValAsBytes()))
+    override def encodeValue(x: FcmErrorResponse, out: JsonWriter): Unit =
+      rawJsonFormat.encodeValue(RawJson(x.rawError), out)
+    override def nullValue: FcmErrorResponse = null
   }
 
-  implicit object VisibilityFormat extends RootJsonFormat[Visibility] {
-    def write(c: Visibility): JsString =
-      c match {
-        case Private => JsString("PRIVATE")
-        case Public  => JsString("PUBLIC")
-        case Secret  => JsString("SECRET")
-      }
+  implicit val fcmOptionsJsonFormat: JsonValueCodec[FcmOptions] = JsonCodecMaker.make
+  implicit val apnsFcmOptionsJsonFormat: JsonValueCodec[ApnsFcmOptions] = JsonCodecMaker.make
+  implicit val webPushFcmOptionsJsonFormat: JsonValueCodec[WebPushFcmOptions] = JsonCodecMaker.make
 
-    def read(value: JsValue): Visibility = value match {
-      case JsString("PRIVATE") => Private
-      case JsString("PUBLIC")  => Public
-      case JsString("SECRET")  => Secret
-      case other               => throw DeserializationException(s"Visibility expected, but we get $other")
+  private final case class FcmOptionJson(analytics_label: Option[String], image: Option[String], link: Option[String])
+  private val fcmOptionJsonFormat: JsonValueCodec[FcmOptionJson] = JsonCodecMaker.make
+
+  /** The kinds of options have no field that tells them apart, other than the ones that only one of them has. */
+  implicit val FcmOptionsFormat: JsonValueCodec[FcmOption] = new JsonValueCodec[FcmOption] {
+    override def decodeValue(in: JsonReader, default: FcmOption): FcmOption = {
+      val json = fcmOptionJsonFormat.decodeValue(in, fcmOptionJsonFormat.nullValue)
+      if (json == null) in.decodeError("expected a JSON object")
+      else if (json.image.isDefined) ApnsFcmOptions(json.analytics_label, json.image)
+      else if (json.link.isDefined) WebPushFcmOptions(json.analytics_label, json.link)
+      else FcmOptions(json.analytics_label.getOrElse(in.decodeError("missing required field \"analytics_label\"")))
     }
+    override def encodeValue(x: FcmOption, out: JsonWriter): Unit = x match {
+      case apns: ApnsFcmOptions       => apnsFcmOptionsJsonFormat.encodeValue(apns, out)
+      case webPush: WebPushFcmOptions => webPushFcmOptionsJsonFormat.encodeValue(webPush, out)
+      case main: FcmOptions           => fcmOptionsJsonFormat.encodeValue(main, out)
+    }
+    override def nullValue: FcmOption = null
   }
 
-  implicit object AndroidNotificationJsonFormat extends RootJsonFormat[AndroidNotification] {
-    override def write(obj: AndroidNotification): JsObject = {
-      val fields = scala.collection.mutable.Map[String, JsValue]()
-      if (obj.title.isDefined) fields += "title" -> obj.title.get.toJson
-      if (obj.body.isDefined) fields += "body" -> obj.body.get.toJson
-      if (obj.icon.isDefined) fields += "icon" -> obj.icon.get.toJson
-      if (obj.color.isDefined) fields += "color" -> obj.color.get.toJson
-      if (obj.sound.isDefined) fields += "sound" -> obj.sound.get.toJson
-      if (obj.tag.isDefined) fields += "tag" -> obj.tag.get.toJson
-      if (obj.click_action.isDefined) fields += "click_action" -> obj.click_action.get.toJson
-      if (obj.body_loc_key.isDefined) fields += "body_loc_key" -> obj.body_loc_key.get.toJson
-      if (obj.body_loc_args.isDefined) fields += "body_loc_args" -> obj.body_loc_args.get.toJson
-      if (obj.title_loc_key.isDefined) fields += "title_loc_key" -> obj.title_loc_key.get.toJson
-      if (obj.title_loc_args.isDefined) fields += "title_loc_args" -> obj.title_loc_args.get.toJson
-      if (obj.channel_id.isDefined) fields += "channel_id" -> obj.channel_id.get.toJson
-      if (obj.ticker.isDefined) fields += "ticker" -> obj.ticker.get.toJson
-      if (obj.sticky.isDefined) fields += "sticky" -> obj.sticky.get.toJson
-      if (obj.event_time.isDefined) fields += "event_time" -> obj.event_time.get.toJson
-      if (obj.local_only.isDefined) fields += "local_only" -> obj.local_only.get.toJson
-      if (obj.notification_priority.isDefined) fields += "notification_priority" -> obj.notification_priority.get.toJson
-      if (obj.default_sound.isDefined) fields += "default_sound" -> obj.default_sound.get.toJson
-      if (obj.default_vibrate_timings.isDefined)
-        fields += "default_vibrate_timings" -> obj.default_vibrate_timings.get.toJson
-      if (obj.default_light_settings.isDefined)
-        fields += "default_light_settings" -> obj.default_light_settings.get.toJson
-      if (obj.vibrate_timings.isDefined) fields += "vibrate_timings" -> obj.vibrate_timings.get.toJson
-      if (obj.visibility.isDefined) fields += "visibility" -> obj.visibility.get.toJson
-      if (obj.notification_count.isDefined) fields += "notification_count" -> obj.notification_count.get.toJson
-      if (obj.light_settings.isDefined) fields += "light_settings" -> obj.light_settings.get.toJson
-      if (obj.image.isDefined) fields += "image" -> obj.image.get.toJson
-      JsObject(fields.toMap)
-    }
+  // the payload of an APNs message is JSON that is given as text
+  private final case class ApnsConfigJson(
+      headers: Option[Map[String, String]],
+      payload: Option[RawJson],
+      fcm_options: Option[FcmOption])
+  private val apnsConfigJsonFormat: JsonValueCodec[ApnsConfigJson] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false))
 
-    override def read(json: JsValue): AndroidNotification = {
-      val map = json.asJsObject
-      AndroidNotification(
-        title = if (map.fields.contains("title")) Option(map.fields("title").toString) else None,
-        body = if (map.fields.contains("body")) Option(map.fields("body").toString) else None,
-        icon = if (map.fields.contains("icon")) Option(map.fields("icon").toString) else None,
-        color = if (map.fields.contains("color")) Option(map.fields("color").toString) else None,
-        sound = if (map.fields.contains("sound")) Option(map.fields("sound").toString) else None,
-        tag = if (map.fields.contains("tag")) Option(map.fields("tag").toString()) else None,
-        click_action = if (map.fields.contains("click_action")) Option(map.fields("click_action").toString) else None,
-        body_loc_key = if (map.fields.contains("body_loc_key")) Option(map.fields("body_loc_key").toString) else None,
-        body_loc_args =
-          if (map.fields.contains("body_loc_args")) Option(map.fields("body_loc_args").convertTo[Seq[String]])
-          else None,
-        title_loc_key =
-          if (map.fields.contains("title_loc_key")) Option(map.fields("title_loc_key").toString) else None,
-        title_loc_args =
-          if (map.fields.contains("title_loc_args")) Option(map.fields("title_loc_args").convertTo[Seq[String]])
-          else None,
-        channel_id = if (map.fields.contains("channel_id")) Option(map.fields("channel_id").toString) else None,
-        ticker = if (map.fields.contains("ticker")) Option(map.fields("ticker").toString) else None,
-        sticky = if (map.fields.contains("sticky")) Option(map.fields("sticky").convertTo[Boolean]) else None,
-        event_time = if (map.fields.contains("event_time")) Option(map.fields("event_time").toString()) else None,
-        local_only =
-          if (map.fields.contains("local_only")) Option(map.fields("local_only").convertTo[Boolean]) else None,
-        notification_priority =
-          if (map.fields.contains("notification_priority"))
-            Option(map.fields("notification_priority").convertTo[NotificationPriority])
-          else None,
-        default_sound =
-          if (map.fields.contains("default_sound")) Option(map.fields("default_sound").toString()) else None,
-        default_vibrate_timings =
-          if (map.fields.contains("default_vibrate_timings"))
-            Option(map.fields("default_vibrate_timings").convertTo[Boolean])
-          else None,
-        default_light_settings =
-          if (map.fields.contains("default_light_settings"))
-            Option(map.fields("default_light_settings").convertTo[Boolean])
-          else None,
-        vibrate_timings =
-          if (map.fields.contains("vibrate_timings")) Option(map.fields("vibrate_timings").convertTo[Seq[String]])
-          else None,
-        visibility =
-          if (map.fields.contains("visibility")) Option(map.fields("visibility").convertTo[Visibility]) else None,
-        notification_count =
-          if (map.fields.contains("notification_count")) Option(map.fields("notification_count").convertTo[Int])
-          else None,
-        light_settings =
-          if (map.fields.contains("light_settings")) Option(map.fields("light_settings").convertTo[LightSettings])
-          else None,
-        image = if (map.fields.contains("image")) Option(map.fields("image").toString()) else None)
-    }
-  }
+  implicit val ApnsConfigJsonFormat: JsonValueCodec[ApnsConfig] =
+    mapped(apnsConfigJsonFormat)(
+      json => ApnsConfig(json.headers, json.payload.map(_.json), json.fcm_options),
+      config => ApnsConfigJson(config.headers, config.payload.map(RawJson.apply), config.fcm_options))
 
-  implicit val fcmOptionsJsonFormat: RootJsonFormat[FcmOptions] = jsonFormat1(FcmOptions.apply)
-  implicit val apnsFcmOptionsJsonFormat: RootJsonFormat[ApnsFcmOptions] = jsonFormat2(ApnsFcmOptions.apply)
-  implicit val webPushFcmOptionsJsonFormat: RootJsonFormat[WebPushFcmOptions] = jsonFormat2(WebPushFcmOptions.apply)
-  implicit val androidColorJsonFormat: RootJsonFormat[Color] = jsonFormat4(Color.apply)
-  implicit val androidLightSettingsJsonFormat: RootJsonFormat[LightSettings] = jsonFormat3(LightSettings.apply)
-  implicit val androidConfigJsonFormat: RootJsonFormat[AndroidConfig] = jsonFormat8(AndroidConfig.apply)
-  implicit val basicNotificationJsonFormat: RootJsonFormat[BasicNotification] = jsonFormat3(BasicNotification.apply)
-  implicit val mainFcmNotificationJsonFormat: RootJsonFormat[FcmNotification] = jsonFormat9(FcmNotification.apply)
-  implicit val fcmSendJsonFormat: RootJsonFormat[FcmSend] = jsonFormat2(FcmSend.apply)
+  // the notification of a web push message is JSON that is given as text
+  private final case class WebPushConfigJson(
+      headers: Option[Map[String, String]],
+      data: Option[Map[String, String]],
+      notification: Option[RawJson],
+      fcm_options: Option[FcmOption])
+  private val webPushConfigJsonFormat: JsonValueCodec[WebPushConfigJson] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false))
+
+  implicit val WebPushConfigJsonFormat: JsonValueCodec[WebPushConfig] =
+    mapped(webPushConfigJsonFormat)(
+      json => WebPushConfig(json.headers, json.data, json.notification.map(_.json), json.fcm_options),
+      config =>
+        WebPushConfigJson(config.headers, config.data, config.notification.map(RawJson.apply), config.fcm_options))
+
+  implicit val AndroidMessagePriorityFormat: JsonValueCodec[AndroidMessagePriority] =
+    enumFormat[AndroidMessagePriority]("AndroidMessagePriority", "NORMAL" -> Normal, "HIGH" -> High)
+
+  implicit val NotificationPriorityFormat: JsonValueCodec[NotificationPriority] =
+    enumFormat[NotificationPriority](
+      "NotificationPriority",
+      "PRIORITY_MIN" -> PriorityMin,
+      "PRIORITY_LOW" -> PriorityLow,
+      "PRIORITY_DEFAULT" -> PriorityDefault,
+      "PRIORITY_HIGH" -> PriorityHigh,
+      "PRIORITY_MAX" -> PriorityMax)
+
+  implicit val VisibilityFormat: JsonValueCodec[Visibility] =
+    enumFormat[Visibility]("Visibility", "PRIVATE" -> Private, "PUBLIC" -> Public, "SECRET" -> Secret)
+
+  // Derived for the whole message, with the codecs above for the types that are not written as they are
+  // declared. A field that is `None` is left out, and a collection is written even when it is empty.
+  implicit val fcmSendJsonFormat: JsonValueCodec[FcmSend] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false))
 }

@@ -43,8 +43,8 @@ trait OpensearchConnectorBehaviour {
     val baseSourceSettings = OpensearchSourceSettings(connectionSettings).withApiVersion(apiVersion)
     val baseWriteSettings = OpensearchWriteSettings(connectionSettings).withApiVersion(apiVersion)
 
-    import spray.json._
-    import DefaultJsonProtocol._
+    import com.github.plokhotnyuk.jsoniter_scala.core._
+    import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 
     def createStrictMapping(indexName: String): Unit = {
       val uri = Uri(connectionSettings.baseUrl)
@@ -188,17 +188,17 @@ trait OpensearchConnectorBehaviour {
 
         val createBooks = Source(
           Seq(
-            Book("Akka in Action").toJson,
-            JsObject("subject" -> "Akka Concurrency".toJson))
+            writeToString(Book("Akka in Action")),
+            """{"subject":"Akka Concurrency"}""")
             .zipWithIndex).map {
-          case (book: JsObject, index: Int) =>
+          case (book, index) =>
             WriteMessage.createIndexMessage(index.toString, book)
-          case _ => ??? // Keep the compiler from complaining
         }
           .via(
             ElasticsearchFlow.create(
               constructElasticsearchParams(indexName, "_doc", apiVersion),
-              baseWriteSettings.withRetryLogic(RetryAtFixedRate(5, 100.millis)))(RootJsObjectFormat))
+              baseWriteSettings.withRetryLogic(RetryAtFixedRate(5, 100.millis)),
+              StringMessageWriter))
           .runWith(Sink.seq)
 
         val start = System.currentTimeMillis()
@@ -209,7 +209,7 @@ trait OpensearchConnectorBehaviour {
 
         // Assert retired documents
         val failed = writeResults.filter(!_.success).head
-        failed.message shouldBe WriteMessage.createIndexMessage("1", JsObject("subject" -> "Akka Concurrency".toJson))
+        failed.message shouldBe WriteMessage.createIndexMessage("1", """{"subject":"Akka Concurrency"}""")
         failed.errorReason shouldBe Some(
           "mapping set to strict, dynamic introduction of [subject] within [_doc] is not allowed")
 
@@ -272,18 +272,18 @@ trait OpensearchConnectorBehaviour {
 
         val createBooks = Source(
           Seq(
-            Book("Akka in Action").toJson,
-            JsObject("subject" -> "Akka Concurrency".toJson),
-            Book("Learning Scala").toJson)
+            writeToString(Book("Akka in Action")),
+            """{"subject":"Akka Concurrency"}""",
+            writeToString(Book("Learning Scala")))
             .zipWithIndex).map {
-          case (book: JsObject, index: Int) =>
+          case (book, index) =>
             WriteMessage.createIndexMessage(index.toString, book) -> index
-          case _ => ??? // Keep the compiler from complaining
         }
           .via(
             ElasticsearchFlow.createWithContext(
               constructElasticsearchParams(indexName, "_doc", apiVersion),
-              baseWriteSettings.withRetryLogic(RetryAtFixedRate(5, 100.millis)))(RootJsObjectFormat))
+              baseWriteSettings.withRetryLogic(RetryAtFixedRate(5, 100.millis)),
+              StringMessageWriter))
           .runWith(Sink.seq)
 
         val start = System.currentTimeMillis()
@@ -298,7 +298,7 @@ trait OpensearchConnectorBehaviour {
         val (failed, _) = writeResults.filter(!_._1.success).head
         failed.message shouldBe
         WriteMessage
-          .createIndexMessage("1", JsObject("subject" -> "Akka Concurrency".toJson))
+          .createIndexMessage("1", """{"subject":"Akka Concurrency"}""")
           .withPassThrough(1)
         failed.errorReason shouldBe Some(
           "mapping set to strict, dynamic introduction of [subject] within [_doc] is not allowed")
@@ -376,22 +376,20 @@ trait OpensearchConnectorBehaviour {
         // Create a second dataset with matching indexes to test partial update
         val updatedBooks = List(
           ("00001",
-            JsObject(
-              "rating" -> JsNumber(4))), ("00002",
-            JsObject(
-              "rating" -> JsNumber(3))), ("00003",
-            JsObject(
-              "rating" -> JsNumber(3))))
+            """{"rating":4}"""), ("00002",
+            """{"rating":3}"""), ("00003",
+            """{"rating":3}"""))
 
         // Update sink7/_doc with the second dataset
         val upserts = Source(updatedBooks)
-          .map { (book: (String, JsObject)) =>
+          .map { (book: (String, String)) =>
             WriteMessage.createUpsertMessage(id = book._1, source = book._2)
           }
           .via(
-            ElasticsearchFlow.create[JsObject](
+            ElasticsearchFlow.create[String](
               constructElasticsearchParams(indexName, "_doc", apiVersion),
-              baseWriteSettings))
+              baseWriteSettings,
+              StringMessageWriter))
           .runWith(Sink.seq)
 
         // Assert no errors
@@ -408,19 +406,10 @@ trait OpensearchConnectorBehaviour {
           .runWith(Sink.seq)
 
         // Docs should contain both columns
-        readBooks.futureValue.sortBy(_.fields("title").compactPrint) shouldEqual Seq(
-          JsObject(
-            "title" -> JsString("Book 1"),
-            "rating" -> JsNumber(4),
-            "price" -> JsNumber(10)),
-          JsObject(
-            "title" -> JsString("Book 2"),
-            "rating" -> JsNumber(3),
-            "price" -> JsNumber(10)),
-          JsObject(
-            "title" -> JsString("Book 3"),
-            "rating" -> JsNumber(3),
-            "price" -> JsNumber(10)))
+        readBooks.futureValue.map(jsonFields).sortBy(_("title")) shouldEqual Seq(
+          Map("title" -> "\"Book 1\"", "rating" -> "4", "price" -> "10"),
+          Map("title" -> "\"Book 2\"", "rating" -> "3", "price" -> "10"),
+          Map("title" -> "\"Book 3\"", "rating" -> "3", "price" -> "10"))
       }
 
       "Create existing document should fail" in {
@@ -447,7 +436,7 @@ trait OpensearchConnectorBehaviour {
       "read and write document-version if configured to do so" in {
 
         case class VersionTestDoc(id: String, name: String, value: Int)
-        implicit val formatVersionTestDoc: JsonFormat[VersionTestDoc] = jsonFormat3(VersionTestDoc.apply)
+        implicit val formatVersionTestDoc: JsonValueCodec[VersionTestDoc] = JsonCodecMaker.make
 
         val indexName = "version-test-scala"
         val typeName = "_doc"

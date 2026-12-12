@@ -13,10 +13,10 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport
 import org.apache.pekko
 import pekko.Done
 import pekko.actor.ClassicActorSystemProvider
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport
 import pekko.http.scaladsl.marshalling.Marshal
 import pekko.http.scaladsl.model.HttpMethods.{ DELETE, POST }
 import pekko.http.scaladsl.model.Uri.Query
@@ -43,7 +43,7 @@ private[scaladsl] trait BigQueryTables { this: BigQueryRest =>
   def tables(datasetId: String, maxResults: Option[Int] = None): Source[Table, Future[TableListResponse]] =
     source { settings =>
       import BigQueryException._
-      import SprayJsonSupport._
+      import JsoniterScalaSupport._
       val uri = BigQueryEndpoints.tables(settings.projectId, datasetId)
       val query = ("maxResults" -> maxResults) ?+: Query.Empty
       paginatedRequest[TableListResponse](HttpRequest(uri = uri.withQuery(query)))
@@ -60,7 +60,7 @@ private[scaladsl] trait BigQueryTables { this: BigQueryRest =>
   def table(datasetId: String, tableId: String)(implicit system: ClassicActorSystemProvider,
       settings: GoogleSettings): Future[Table] = {
     import BigQueryException._
-    import SprayJsonSupport._
+    import JsoniterScalaSupport._
     val uri = BigQueryEndpoints.table(settings.projectId, datasetId, tableId)
     singleRequest[Table](HttpRequest(uri = uri))
   }
@@ -92,7 +92,7 @@ private[scaladsl] trait BigQueryTables { this: BigQueryRest =>
   def createTable(table: Table)(implicit system: ClassicActorSystemProvider,
       settings: GoogleSettings): Future[Table] = {
     import BigQueryException._
-    import SprayJsonSupport._
+    import JsoniterScalaSupport._
     implicit val ec: ExecutionContext = ExecutionContext.parasitic
     val projectId = table.tableReference.projectId.getOrElse(settings.projectId)
     val datasetId = table.tableReference.datasetId
