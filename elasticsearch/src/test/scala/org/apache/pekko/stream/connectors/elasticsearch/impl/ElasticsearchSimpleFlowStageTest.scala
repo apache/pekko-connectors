@@ -18,6 +18,8 @@ import pekko.NotUsed
 import pekko.actor.ActorSystem
 import pekko.http.scaladsl.{ Http, HttpExt }
 import pekko.http.scaladsl.model.{ ContentTypes, HttpEntity, HttpRequest, HttpResponse }
+import pekko.http.scaladsl.model.headers.`Raw-Request-URI`
+import pekko.http.scaladsl.settings.ServerSettings
 import pekko.stream.Materializer
 import pekko.stream.connectors.elasticsearch.{ StringMessageWriter, _ }
 import pekko.stream.connectors.testkit.scaladsl.LogCapturing
@@ -76,7 +78,7 @@ class ElasticsearchSimpleFlowStageTest
       }
     }
     "the base URL has a path" should {
-      def bulkRequestPath(allowExplicitIndex: Boolean): String = {
+      def bulkRequestPath(allowExplicitIndex: Boolean, indexName: String = "es-simple-flow-index"): String = {
         val requestPaths = TestProbe()
         val bulkResponse =
           """{"took":1,"errors":false,"items":[""" +
@@ -85,9 +87,10 @@ class ElasticsearchSimpleFlowStageTest
           """{"index":{"_id":"3","status":201}}]}"""
         val binding = http
           .newServerAt("localhost", 0)
+          .withSettings(ServerSettings(system).withRawRequestUriHeader(true))
           .bindSync { (request: HttpRequest) =>
             request.discardEntityBytes()
-            requestPaths.ref ! request.uri.path.toString
+            requestPaths.ref ! request.header[`Raw-Request-URI`].map(_.uri.takeWhile(_ != '?'))
             HttpResponse(entity = HttpEntity(ContentTypes.`application/json`, bulkResponse))
           }
           .futureValue
@@ -98,7 +101,7 @@ class ElasticsearchSimpleFlowStageTest
             TestSource[(Seq[WriteMessage[String, NotUsed]], Seq[WriteResult[String, NotUsed]])]()
               .via(
                 new impl.ElasticsearchSimpleFlowStage[String, NotUsed](
-                  ElasticsearchParams.V7("es-simple-flow-index"),
+                  ElasticsearchParams.V7(indexName),
                   settings
                     .withConnection(ElasticsearchConnectionSettings(baseUrl))
                     .withAllowExplicitIndex(allowExplicitIndex),
@@ -110,7 +113,7 @@ class ElasticsearchSimpleFlowStageTest
           upstream.sendComplete()
 
           downstream.request(1)
-          val requestPath = requestPaths.expectMsgType[String]
+          val requestPath = requestPaths.expectMsgType[Option[String]].getOrElse(fail("Missing raw request-target"))
           assert(downstream.expectNext().forall(_.success))
           downstream.expectComplete()
           requestPath
@@ -123,6 +126,15 @@ class ElasticsearchSimpleFlowStageTest
 
       "keep that path as a prefix of the index specific bulk endpoint" in {
         assert(bulkRequestPath(allowExplicitIndex = false) == "/elasticsearch/es-simple-flow-index/_bulk")
+      }
+
+      "send a date-math index expression as a single bulk path segment" in {
+        assert(bulkRequestPath(allowExplicitIndex = false, indexName = "<logs-{now/d}>") ==
+          "/elasticsearch/%3Clogs-%7Bnow%2Fd%7D%3E/_bulk")
+      }
+
+      "send percent sequences in an index name literally" in {
+        assert(bulkRequestPath(allowExplicitIndex = false, indexName = "logs%61") == "/elasticsearch/logs%2561/_bulk")
       }
     }
     "client cannot connect to ES" should {
