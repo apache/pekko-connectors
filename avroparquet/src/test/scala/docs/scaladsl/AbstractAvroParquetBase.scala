@@ -18,11 +18,10 @@ import org.apache.avro.generic.{ GenericRecord, GenericRecordBuilder }
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
 import org.apache.parquet.avro.{ AvroParquetReader, AvroParquetWriter, AvroReadSupport }
-import org.apache.parquet.hadoop.util.HadoopInputFile
+import org.apache.parquet.hadoop.util.{ HadoopInputFile, HadoopOutputFile }
 import org.apache.parquet.hadoop.{ ParquetReader, ParquetWriter }
 import org.scalacheck.Gen
 
-import scala.annotation.nowarn
 import scala.util.Random
 
 trait AbstractAvroParquetBase {
@@ -48,9 +47,10 @@ trait AbstractAvroParquetBase {
   val conf: Configuration = new Configuration()
   conf.setBoolean(AvroReadSupport.AVRO_COMPATIBILITY, true)
 
-  @nowarn("msg=deprecated")
-  def parquetWriter[T <: GenericRecord](file: String, conf: Configuration, schema: Schema): ParquetWriter[T] =
-    AvroParquetWriter.builder[T](new Path(file)).withConf(conf).withSchema(schema).build()
+  def parquetWriter[T <: GenericRecord](file: String, conf: Configuration, schema: Schema): ParquetWriter[T] = {
+    val output = HadoopOutputFile.fromPath(new Path(file), conf)
+    AvroParquetWriter.builder[T](output).withConf(conf).withSchema(schema).build()
+  }
 
   def parquetReader[T <: GenericRecord](file: String, conf: Configuration): ParquetReader[T] =
     AvroParquetReader.builder[T](HadoopInputFile.fromPath(new Path(file), conf)).withConf(conf).build()
@@ -82,25 +82,24 @@ trait AbstractAvroParquetBase {
     // #prepare-source
   }
 
-  @nowarn("msg=deprecated")
   def sinkDocumentation(): Unit = {
     // #prepare-sink
     import com.sksamuel.avro4s.Record
     import org.apache.hadoop.conf.Configuration
     import org.apache.hadoop.fs.Path
-    import org.apache.parquet.avro.AvroReadSupport
+    import org.apache.parquet.avro.{ AvroParquetWriter, AvroReadSupport }
+    import org.apache.parquet.hadoop.util.HadoopOutputFile
 
     val file = "./sample/path/test.parquet"
     val conf = new Configuration()
     conf.setBoolean(AvroReadSupport.AVRO_COMPATIBILITY, true)
-    val writer =
-      AvroParquetWriter.builder[Record](new Path(file)).withConf(conf).withSchema(schema).build()
+    val output = HadoopOutputFile.fromPath(new Path(file), conf)
+    val writer = AvroParquetWriter.builder[Record](output).withConf(conf).withSchema(schema).build()
     // #prepare-sink
     if (writer != null) { // forces val usage
     }
   }
 
-  @nowarn("msg=deprecated")
   def initWriterDocumentation(): Unit = {
     // #init-writer
     import org.apache.avro.generic.GenericRecord
@@ -109,8 +108,8 @@ trait AbstractAvroParquetBase {
     import org.apache.parquet.hadoop.util.HadoopInputFile
 
     val file = "./sample/path/test.parquet"
-    val writer =
-      AvroParquetWriter.builder[GenericRecord](new Path(file)).withConf(conf).withSchema(schema).build()
+    val output = HadoopOutputFile.fromPath(new Path(file), conf)
+    val writer = AvroParquetWriter.builder[GenericRecord](output).withConf(conf).withSchema(schema).build()
     // #init-writer
     // #init-reader
     val reader =
