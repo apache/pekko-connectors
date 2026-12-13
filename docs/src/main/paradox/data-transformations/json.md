@@ -9,63 +9,45 @@
 
 # JSON
 
-## JSON Framing
+Do you need the whole response or just the documents inside it? In both examples, `response` is a
+@apidoc[org.apache.pekko.util.ByteString] containing this JSON:
 
-Use Apache Pekko Stream JsonFraming to split a stream of @apidoc[org.apache.pekko.util.ByteString] elements into 
-ByteString snippets of valid JSON objects. 
-
-See @apidoc[JsonFraming$]
-
-
-@extref:[Apache Pekko documentation](pekko:stream/stream-io.html#using-framing-in-your-protocol)
-
-
-
-```
-JsonFraming.objectScanner(maximumObjectLength: Int): Flow[ByteString, ByteString, NotUsed]
-```
-
-Returns a Flow that implements a "brace counting" based framing stage for emitting valid JSON chunks.
-
-Typical examples of data that one may want to frame using this stage include:
-
-**Very large arrays**:
-
-```
-[{"id": 1}, {"id": 2}, [...], {"id": 999}]
-```
-
-**Multiple concatenated JSON objects** (with, or without commas between them):
-
-```
-{"id": 1}, {"id": 2}, [...], {"id": 999}
-```
-
-The framing works independently of formatting, i.e. it will still emit valid JSON elements even if two 
-elements are separated by multiple newlines or other whitespace characters. And of course is insensitive 
-(and does not impact the emitting frame) to the JSON object's internal formatting.
-
-## Streaming of nested structures
-
-The method above is great for a stream of "flat" JSON objects (an array or just a stream of objects) but
-doesn't work for the many use-cases that involve a nested structure. A common example is the response of a 
-database, which might look more like this:
-
-```
+```json
 {
-  "size": 100,
+  "size": 2,
   "rows": [
-    {"id": 1, "doc": {}}
-    {"id": 2, "doc": {}}
-    ...
+    {"id": 1, "doc": {"name": "first"}},
+    {"id": 2, "doc": {"name": "second"}}
   ]
 }
 ```
 
-The JSON reading module offers a flow, which allows to stream specific parts of that JSON structure.
-In this particular example, only the `rows` array is interesting for the application, more specifically
-even: only the `doc` inside each element of the array.
+## JSON Framing
 
+Use `JsonFraming.objectScanner` from Pekko Streams to find object boundaries. It does not validate JSON
+or select fields. The response above fits within the 1024-byte limit in this example, so you get one
+frame containing the entire object, including `size` and both rows.
+
+Scala
+: @@snip [snip](/json-streaming/src/test/scala/docs/scaladsl/JsonReaderTest.scala) { #framing }
+
+Java
+: @@snip [snip](/json-streaming/src/test/java/docs/javadsl/JsonReaderUsageTest.java) { #framing }
+
+A top-level array of objects such as `[{"id": 1}, {"id": 2}]` produces one frame per object.
+The scanner also handles sequences of objects, with or without commas between them.
+
+See @apidoc[JsonFraming$] and the @extref:[Pekko Streams framing guide](pekko:stream/stream-io.html#using-framing-in-your-protocol).
+
+## Streaming of nested structures
+
+Use `JsonReader.select` from the JSON streaming connector to extract values by
+[JsonPath](https://github.com/jsurfer/JsonSurfer#what-is-jsonpath):
+
+- `$.rows[*]` selects both complete rows, including each row's `id`.
+- `$.rows[*].doc` selects just the two documents: `{"name":"first"}` and `{"name":"second"}`, in that order.
+
+The reader serializes each selected value to a `ByteString`. Do not rely on it preserving the original whitespace.
 
 @@project-info{ projectId="json-streaming" }
 
@@ -90,13 +72,7 @@ The table below shows direct dependencies of this module and the second tab show
 
 ### Example
 
-To define which parts of the structure you want to stream the module supports
-[JsonPath notation](https://github.com/jsurfer/JsonSurfer#what-is-jsonpath). For example:
-
-- Stream all elements of the nested `rows` array: `$.rows[*]`
-- Stream the value of `doc` of each element in the array: `$.rows[*].doc`
-
-To extract the information needed, run a stream through the `JsonReader.select` flow.
+To process each document separately, apply the second path to the same `response`:
 
 Scala
 : @@snip [snip](/json-streaming/src/test/scala/docs/scaladsl/JsonReaderTest.scala) { #usage }
