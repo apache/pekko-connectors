@@ -29,8 +29,8 @@ import pekko.http.scaladsl.{ ClientTransport, Http }
 import pekko.stream.connectors.s3.BucketAccess.{ AccessDenied, AccessGranted, NotExists }
 import pekko.stream.connectors.s3._
 import pekko.stream.connectors.s3.impl.auth.{ CredentialScope, Signer, SigningKey }
-import pekko.stream.scaladsl.{ Flow, Keep, RetryFlow, RunnableGraph, Sink, Source, SubFlow, Tcp }
-import pekko.stream.{ Attributes, Materializer }
+import pekko.stream.scaladsl.{ Flow, Keep, RetryFlow, RunnableGraph, Sink, Source, Tcp }
+import pekko.stream.{ Attributes, FlowShape, Graph, Materializer }
 import pekko.util.ByteString
 import pekko.{ Done, NotUsed }
 import software.amazon.awssdk.regions.Region
@@ -1119,6 +1119,61 @@ import scala.util.{ Failure, Success, Try }
   private def superPool[T](implicit settings: S3Settings, sys: ActorSystem) =
     poolSettings.fold(Http().superPool[T]())(s => Http().superPool[T](settings = s))
 
+  private[impl] def chunkAndBuffer(
+      chunkSize: Int,
+      chunkBufferSize: Int,
+      chunkBuffer: Graph[FlowShape[ByteString, Chunk], NotUsed]): Flow[ByteString, Chunk, NotUsed] = {
+    // Emits a chunk if no chunks have been emitted. Ensures that we can upload empty files.
+    val atLeastOne =
+      Flow[Chunk]
+        .prefixAndTail(1)
+        .flatMapConcat {
+          case (prefix, tail) =>
+            if (prefix.nonEmpty) {
+              Source(prefix).concat(tail)
+            } else {
+              Source.single(MemoryChunk(ByteString.empty))
+            }
+        }
+
+    // Substreams must be concatenated strictly in order before zipping with part numbers;
+    // merging concurrently can reorder asynchronous DiskBuffer chunks and corrupt uploads.
+    SplitAfterSize(chunkSize, chunkBufferSize)(atLeastOneByteString)
+      .via(chunkBuffer)
+      .concatSubstreams
+      .filter(_.size > 0)
+      .via(atLeastOne)
+  }
+
+  private[impl] def chunkAndBufferWithContext[C](
+      chunkSize: Int,
+      chunkBuffer: Graph[FlowShape[(ByteString, C), (Chunk, immutable.Iterable[C])], NotUsed])
+      : Flow[(ByteString, C), (Chunk, immutable.Iterable[C]), NotUsed] = {
+    // Emits a chunk if no chunks have been emitted. Ensures that we can upload empty files.
+    val atLeastOne =
+      Flow[(Chunk, immutable.Iterable[C])]
+        .prefixAndTail(1)
+        .flatMapConcat {
+          case (prefix, tail) =>
+            if (prefix.nonEmpty) {
+              Source(prefix).concat(tail)
+            } else {
+              Source.single((MemoryChunk(ByteString.empty), immutable.Iterable.empty))
+            }
+        }
+
+    val atLeastOneByteStringAndEmptyContext: Flow[(ByteString, C), (ByteString, C), NotUsed] =
+      Flow[(ByteString, C)].orElse(
+        Source.single((ByteString.empty, null.asInstanceOf[C])))
+
+    // Substreams must be concatenated strictly in order before zipping with part numbers.
+    SplitAfterSizeWithContext(chunkSize)(atLeastOneByteStringAndEmptyContext)
+      .via(chunkBuffer)
+      .concatSubstreams
+      .filter { case (chunk, _) => chunk.size > 0 }
+      .via(atLeastOne)
+  }
+
   private def chunkAndRequest(
       s3Location: S3Location,
       contentType: ContentType,
@@ -1156,19 +1211,6 @@ import scala.util.{ Failure, Success, Try }
         implicit val sys: ActorSystem = mat.system
         implicit val materializer: Materializer = mat
 
-        // Emits at a chunk if no chunks have been emitted. Ensures that we can upload empty files.
-        val atLeastOne =
-          Flow[Chunk]
-            .prefixAndTail(1)
-            .flatMapConcat {
-              case (prefix, tail) =>
-                if (prefix.nonEmpty) {
-                  Source(prefix).concat(tail)
-                } else {
-                  Source.single(MemoryChunk(ByteString.empty))
-                }
-            }
-
         val retriableFlow: Flow[(Chunk, (MultipartUpload, Int)), (Try[HttpResponse], (MultipartUpload, Int)), NotUsed] =
           Flow[(Chunk, (MultipartUpload, Int))]
             .map {
@@ -1186,11 +1228,9 @@ import scala.util.{ Failure, Success, Try }
 
         import conf.multipartUploadSettings.retrySettings._
 
-        SplitAfterSize(chunkSize, chunkBufferSize)(atLeastOneByteString)
-          .via(getChunkBuffer(chunkSize, chunkBufferSize, maxRetries)) // creates the chunks
-          .mergeSubstreamsWithParallelism(parallelism)
-          .filter(_.size > 0)
-          .via(atLeastOne)
+        val chunkBuffer = getChunkBuffer(chunkSize, chunkBufferSize, maxRetries) // creates the chunks
+
+        chunkAndBuffer(chunkSize, chunkBufferSize, chunkBuffer)
           .zip(requestInfoOrUploadState(s3Location, contentType, s3Headers, initialUploadState))
           .groupBy(parallelism, { case (_, (_, chunkIndex)) => chunkIndex % parallelism })
           // Allow requests that fail with transient errors to be retried, using the already buffered chunk.
@@ -1246,19 +1286,6 @@ import scala.util.{ Failure, Success, Try }
         implicit val sys: ActorSystem = mat.system
         implicit val materializer: Materializer = mat
 
-        // Emits at a chunk if no chunks have been emitted. Ensures that we can upload empty files.
-        val atLeastOne =
-          Flow[(Chunk, immutable.Iterable[C])]
-            .prefixAndTail(1)
-            .flatMapConcat {
-              case (prefix, tail) =>
-                if (prefix.nonEmpty) {
-                  Source(prefix).concat(tail)
-                } else {
-                  Source.single((MemoryChunk(ByteString.empty), immutable.Iterable.empty))
-                }
-            }
-
         val retriableFlow: Flow[((Chunk, (MultipartUpload, Int)), immutable.Iterable[C]),
           (
               (Try[HttpResponse],
@@ -1285,23 +1312,7 @@ import scala.util.{ Failure, Success, Try }
 
         import conf.multipartUploadSettings.retrySettings._
 
-        val atLeastOneByteStringAndEmptyContext: Flow[(ByteString, C), (ByteString, C), NotUsed] =
-          Flow[(ByteString, C)].orElse(
-            Source.single((ByteString.empty, null.asInstanceOf[C])))
-
-        val source1: SubFlow[(Chunk, immutable.Iterable[C]), NotUsed,
-          Flow[(ByteString, C), (ByteString, C),
-            NotUsed]#Repr, Sink[(ByteString, C), NotUsed]] =
-          SplitAfterSizeWithContext(chunkSize)(atLeastOneByteStringAndEmptyContext)
-            .via(getChunk(chunkBufferSize))
-
-        val source2: Flow[(ByteString, C), (Chunk, immutable.Iterable[C]), NotUsed] =
-          source1
-            .mergeSubstreamsWithParallelism(parallelism)
-            .filter { case (chunk, _) => chunk.size > 0 }
-            .via(atLeastOne)
-
-        source2
+        chunkAndBufferWithContext(chunkSize, getChunk(chunkBufferSize))
           .zip(requestInfoOrUploadState(s3Location, contentType, s3Headers, initialUploadState))
           .groupBy(parallelism, { case (_, (_, chunkIndex)) => chunkIndex % parallelism })
           .map {
