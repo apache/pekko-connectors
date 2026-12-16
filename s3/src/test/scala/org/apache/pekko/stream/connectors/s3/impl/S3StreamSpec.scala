@@ -13,14 +13,18 @@
 
 package org.apache.pekko.stream.connectors.s3.impl
 
+import java.util.concurrent.atomic.{ AtomicBoolean, AtomicInteger }
+
 import org.apache.pekko
+import pekko.{ Done, NotUsed }
 import pekko.actor.ActorSystem
 import pekko.http.scaladsl.model.headers.ByteRange
 import pekko.http.scaladsl.model.{ HttpRequest, HttpResponse, StatusCodes }
 import pekko.stream.connectors.s3.BucketAccess.{ AccessDenied, AccessGranted, NotExists }
 import pekko.stream.connectors.s3.{ ApiVersion, BucketAccess, MemoryBufferType, S3Settings }
 import pekko.stream.connectors.testkit.scaladsl.LogCapturing
-import pekko.stream.scaladsl.{ Keep, Sink, Source }
+import pekko.stream.scaladsl.{ Flow, Keep, Sink, Source }
+import pekko.stream.testkit.scaladsl.TestSink
 import pekko.stream.{ Attributes, SystemMaterializer }
 import pekko.testkit.TestKit
 import pekko.util.ByteString
@@ -32,7 +36,9 @@ import software.amazon.awssdk.auth.credentials._
 import software.amazon.awssdk.regions.Region
 import software.amazon.awssdk.regions.providers._
 
-import scala.concurrent.Future
+import scala.collection.immutable
+import scala.concurrent.{ Future, Promise }
+import scala.concurrent.duration._
 
 class S3StreamSpec(_system: ActorSystem)
     extends TestKit(_system)
@@ -192,5 +198,111 @@ class S3StreamSpec(_system: ActorSystem)
     val settings2 = S3Stream.invokePrivate(resolveSettings(attr, system))
 
     settings1 eq settings2 shouldBe true
+  }
+
+  "chunkAndBuffer" should
+  "preserve strict chunk order when earlier async chunk buffering finishes slower than later chunks" in {
+    val substreamCount = new AtomicInteger(0)
+    val firstChunkBuffering = Promise[Done]()
+    val releaseFirstChunk = Promise[Done]()
+    val secondChunkStarted = new AtomicBoolean(false)
+
+    val delayedFirstChunkBuffer: Flow[ByteString, Chunk, NotUsed] =
+      Flow
+        .lazyFlow { () =>
+          val idx = substreamCount.incrementAndGet()
+          if (idx == 2) secondChunkStarted.set(true)
+          Flow[ByteString]
+            .fold(ByteString.empty)(_ ++ _)
+            .mapAsync(1) { bytes =>
+              if (idx == 1) {
+                firstChunkBuffering.trySuccess(Done)
+                releaseFirstChunk.future.map(_ => MemoryChunk(bytes))(system.dispatcher)
+              } else {
+                Future.successful(MemoryChunk(bytes))
+              }
+            }
+        }
+        .mapMaterializedValue(_ => NotUsed)
+
+    val chunk1 = ByteString("0123456789")
+    val chunk2 = ByteString("ab")
+
+    val probe = Source(List(chunk1, chunk2))
+      .via(S3Stream.chunkAndBuffer(chunkSize = 10, chunkBufferSize = 20, chunkBuffer = delayedFirstChunkBuffer))
+      .runWith(TestSink[Chunk]())
+
+    probe.request(2)
+    firstChunkBuffering.future.futureValue shouldBe Done
+    probe.expectNoMessage(100.millis)
+    secondChunkStarted.get() shouldBe false
+
+    releaseFirstChunk.success(Done)
+
+    probe.expectNext() shouldBe MemoryChunk(chunk1)
+    probe.expectNext() shouldBe MemoryChunk(chunk2)
+    probe.expectComplete()
+  }
+
+  it should "drop trailing empty substreams at exact chunk boundaries and emit an empty chunk for empty input" in {
+    val exactBoundary = Source.single(ByteString("0123456789"))
+      .via(S3Stream.chunkAndBuffer(chunkSize = 10, chunkBufferSize = 20, chunkBuffer = new MemoryBuffer(20)))
+      .runWith(Sink.seq)
+      .futureValue
+    exactBoundary shouldBe Seq(MemoryChunk(ByteString("0123456789")))
+
+    val emptyInput = Source.empty[ByteString]
+      .via(S3Stream.chunkAndBuffer(chunkSize = 10, chunkBufferSize = 20, chunkBuffer = new MemoryBuffer(20)))
+      .runWith(Sink.seq)
+      .futureValue
+    emptyInput shouldBe Seq(MemoryChunk(ByteString.empty))
+  }
+
+  "chunkAndBufferWithContext" should "preserve strict chunk and context order under delayed async buffering" in {
+    val substreamCount = new AtomicInteger(0)
+    val firstChunkBuffering = Promise[Done]()
+    val releaseFirstChunk = Promise[Done]()
+    val secondChunkStarted = new AtomicBoolean(false)
+
+    val delayedFirstChunkBuffer: Flow[(ByteString, String), (Chunk, immutable.Iterable[String]), NotUsed] =
+      Flow
+        .lazyFlow { () =>
+          val idx = substreamCount.incrementAndGet()
+          if (idx == 2) secondChunkStarted.set(true)
+          Flow[(ByteString, String)]
+            .fold((ByteString.empty, Vector.empty[String])) {
+              case ((acc, ctxs), (bs, ctx)) =>
+                (acc ++ bs, if (ctx != null) ctxs :+ ctx else ctxs)
+            }
+            .mapAsync(1) {
+              case (bytes, ctxs) =>
+                val item: (Chunk, immutable.Iterable[String]) = (MemoryChunk(bytes), ctxs)
+                if (idx == 1) {
+                  firstChunkBuffering.trySuccess(Done)
+                  releaseFirstChunk.future.map(_ => item)(system.dispatcher)
+                } else {
+                  Future.successful(item)
+                }
+            }
+        }
+        .mapMaterializedValue(_ => NotUsed)
+
+    val chunk1 = ByteString("0123456789")
+    val chunk2 = ByteString("ab")
+
+    val probe = Source(List((chunk1, "ctx-1"), (chunk2, "ctx-2")))
+      .via(S3Stream.chunkAndBufferWithContext(chunkSize = 10, chunkBuffer = delayedFirstChunkBuffer))
+      .runWith(TestSink[(Chunk, immutable.Iterable[String])]())
+
+    probe.request(2)
+    firstChunkBuffering.future.futureValue shouldBe Done
+    probe.expectNoMessage(100.millis)
+    secondChunkStarted.get() shouldBe false
+
+    releaseFirstChunk.success(Done)
+
+    probe.expectNext() shouldBe ((MemoryChunk(chunk1), Vector("ctx-1")))
+    probe.expectNext() shouldBe ((MemoryChunk(chunk2), Vector("ctx-2")))
+    probe.expectComplete()
   }
 }

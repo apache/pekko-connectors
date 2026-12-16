@@ -13,7 +13,9 @@
 
 package docs.scaladsl
 
-import java.nio.file.Paths
+import java.nio.file.{ Files, Paths }
+import java.util.Arrays
+import java.util.concurrent.{ ConcurrentHashMap, CountDownLatch, TimeUnit }
 import org.apache.pekko
 import pekko.NotUsed
 import pekko.stream.connectors.s3.headers.{ CannedAcl, ServerSideEncryption }
@@ -22,8 +24,10 @@ import pekko.stream.connectors.s3._
 import pekko.stream.scaladsl.{ Sink, Source }
 import pekko.util.ByteString
 import com.github.tomakehurst.wiremock.client.WireMock.{
+  aResponse,
   headRequestedFor,
   postRequestedFor,
+  put,
   putRequestedFor,
   urlEqualTo
 }
@@ -32,8 +36,10 @@ import com.github.tomakehurst.wiremock.matching.EqualToPattern
 import org.scalatest.OptionValues
 import org.scalatest.exceptions.TestFailedException
 
+import scala.collection.immutable
 import scala.concurrent.Future
 import scala.concurrent.duration._
+import scala.jdk.CollectionConverters._
 
 class S3SinkSpec extends S3WireMockBase with S3ClientIntegrationSpec with OptionValues {
 
@@ -150,6 +156,130 @@ class S3SinkSpec extends S3WireMockBase with S3ClientIntegrationSpec with Option
     val result: Future[MultipartUploadResult] = Source.single(ByteString(body)).runWith(s3Sink)
 
     result.futureValue shouldBe MultipartUploadResult(url, bucket, bucketKey, etag, None)
+  }
+
+  it should "preserve part ordering during multi-chunk disk-buffered multipart upload with parallelism > 1" in {
+    val chunkSize = S3.MinChunkSize
+    val frameSize = 64 * 1024
+    val part1Frames = chunkSize / frameSize
+    val part2Frames = 2
+    val part2Size = part2Frames * frameSize
+    val part1Frame = ByteString(Array.fill[Byte](frameSize)(1.toByte))
+    val part2Frame = ByteString(Array.fill[Byte](frameSize)(2.toByte))
+    val expectedPart1 = Array.fill[Byte](chunkSize)(1.toByte)
+    val expectedPart2 = Array.fill[Byte](part2Size)(2.toByte)
+
+    val tmpDir = Files.createTempDirectory("S3SinkSpec-disk-order")
+    try {
+      for (attempt <- 1 to 10) {
+        _wireMockServer.resetAll()
+        mockMultipartInitiation()
+        mock.register(
+          put(urlEqualTo(s"/$bucketKey?partNumber=1&uploadId=$uploadId"))
+            .willReturn(
+              aResponse()
+                .withStatus(200)
+                .withHeader("ETag", "\"" + etag + "\"")))
+        mock.register(
+          put(urlEqualTo(s"/$bucketKey?partNumber=2&uploadId=$uploadId"))
+            .willReturn(
+              aResponse()
+                .withStatus(200)
+                .withHeader("ETag", "\"" + etag + "\"")))
+        mockMultipartCompletion()
+
+        val source = Source(Vector.fill(part1Frames)(part1Frame) ++ Vector.fill(part2Frames)(part2Frame))
+        val s3Sink = S3
+          .multipartUpload(bucket, bucketKey, chunkSize = chunkSize, chunkingParallelism = 4)
+          .withAttributes(
+            S3Attributes.settings(
+              S3Settings().withBufferType(DiskBufferType(tmpDir))))
+
+        val result = source.runWith(s3Sink)
+        result.futureValue shouldBe MultipartUploadResult(url, bucket, bucketKey, etag, None)
+
+        val part1Requests = mock.find(putRequestedFor(urlEqualTo(s"/$bucketKey?partNumber=1&uploadId=$uploadId")))
+        val part2Requests = mock.find(putRequestedFor(urlEqualTo(s"/$bucketKey?partNumber=2&uploadId=$uploadId")))
+        withClue(s"attempt=$attempt part1") {
+          part1Requests.size() shouldBe 1
+          part1Requests.get(0).getBody.length shouldBe chunkSize
+          Arrays.equals(part1Requests.get(0).getBody, expectedPart1) shouldBe true
+        }
+        withClue(s"attempt=$attempt part2") {
+          part2Requests.size() shouldBe 1
+          part2Requests.get(0).getBody.length shouldBe part2Size
+          Arrays.equals(part2Requests.get(0).getBody, expectedPart2) shouldBe true
+        }
+      }
+    } finally {
+      val entries = Files.list(tmpDir)
+      try {
+        entries.forEach(Files.deleteIfExists(_))
+      } finally {
+        entries.close()
+      }
+      Files.deleteIfExists(tmpDir)
+    }
+  }
+
+  it should "preserve part and context ordering during multi-chunk multipartUploadWithContext with parallelism > 1" in {
+    val chunkSize = S3.MinChunkSize
+    val frameSize = 64 * 1024
+    val part1Frames = chunkSize / frameSize
+    val part2Frames = 2
+    val part2Size = part2Frames * frameSize
+    val part1Frame = ByteString(Array.fill[Byte](frameSize)(3.toByte))
+    val part2Frame = ByteString(Array.fill[Byte](frameSize)(4.toByte))
+    val expectedPart1 = Array.fill[Byte](chunkSize)(3.toByte)
+    val expectedPart2 = Array.fill[Byte](part2Size)(4.toByte)
+
+    _wireMockServer.resetAll()
+    mockMultipartInitiation()
+    mock.register(
+      put(urlEqualTo(s"/$bucketKey?partNumber=1&uploadId=$uploadId"))
+        .willReturn(
+          aResponse()
+            .withStatus(200)
+            .withHeader("ETag", "\"" + etag + "\"")))
+    mock.register(
+      put(urlEqualTo(s"/$bucketKey?partNumber=2&uploadId=$uploadId"))
+        .willReturn(
+          aResponse()
+            .withStatus(200)
+            .withHeader("ETag", "\"" + etag + "\"")))
+    mockMultipartCompletion()
+
+    val partContexts = new ConcurrentHashMap[Int, Set[String]]()
+    val contextsRecorded = new CountDownLatch(2)
+    val contextSink = Sink.foreach[(UploadPartResponse, immutable.Iterable[String])] {
+      case (part, ctxs) =>
+        partContexts.put(part.partNumber, ctxs.toSet)
+        contextsRecorded.countDown()
+    }
+
+    val source = Source(
+      Vector.fill(part1Frames)((part1Frame, "p1")) ++ Vector.fill(part2Frames)((part2Frame, "p2")))
+    val s3Sink = S3.multipartUploadWithContext[String](
+      bucket,
+      bucketKey,
+      contextSink,
+      chunkSize = chunkSize,
+      chunkingParallelism = 4)
+
+    val result = source.runWith(s3Sink)
+    result.futureValue shouldBe MultipartUploadResult(url, bucket, bucketKey, etag, None)
+
+    val part1Requests = mock.find(putRequestedFor(urlEqualTo(s"/$bucketKey?partNumber=1&uploadId=$uploadId")))
+    val part2Requests = mock.find(putRequestedFor(urlEqualTo(s"/$bucketKey?partNumber=2&uploadId=$uploadId")))
+    part1Requests.size() shouldBe 1
+    part1Requests.get(0).getBody.length shouldBe chunkSize
+    Arrays.equals(part1Requests.get(0).getBody, expectedPart1) shouldBe true
+    part2Requests.size() shouldBe 1
+    part2Requests.get(0).getBody.length shouldBe part2Size
+    Arrays.equals(part2Requests.get(0).getBody, expectedPart2) shouldBe true
+
+    contextsRecorded.await(5, TimeUnit.SECONDS) shouldBe true
+    partContexts.asScala.toMap shouldBe Map(1 -> Set("p1"), 2 -> Set("p2"))
   }
 
   it should "upload a stream of bytes to S3 with custom headers" in {
