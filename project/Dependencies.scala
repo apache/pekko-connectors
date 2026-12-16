@@ -40,7 +40,7 @@ object Dependencies {
   val ScalaTestVersion = "3.2.19"
   val TestContainersScalaTestVersion = "0.44.1"
   val mockitoVersion = "4.11.0" // check even https://github.com/scalatest/scalatestplus-mockito/releases
-  val protobufJavaVersion = "3.25.8"
+  val protobufJavaVersion = "3.25.9"
   val hoverflyVersion = "0.19.1"
   val scalaCheckVersion = "1.19.0"
 
@@ -67,7 +67,7 @@ object Dependencies {
   val Couchbase3Version = "3.6.0"
   val CouchbaseVersionForDocs = "2.7"
 
-  val GoogleAuthVersion = "1.43.0"
+  val GoogleAuthVersion = "1.60.0"
   val JwtScalaVersion = "11.0.3"
   val Log4jVersion = "2.25.3"
 
@@ -82,7 +82,7 @@ object Dependencies {
 
   // wiremock has very outdated, CVE vulnerable dependencies
   private val jettyVersion = "9.4.58.v20250814"
-  private val guavaVersion = "33.4.8-jre"
+  private val guavaVersion = "33.8.0-jre"
   private val wireMockDependencies = Seq(
     "com.github.tomakehurst" % "wiremock-jre8" % "2.35.2" % Test,
     "org.eclipse.jetty" % "jetty-server" % jettyVersion % Test,
@@ -215,7 +215,7 @@ object Dependencies {
 
   val File = Seq(
     libraryDependencies ++= Seq(
-      "com.google.jimfs" % "jimfs" % "1.3.1" % Test))
+      "com.google.jimfs" % "jimfs" % "1.3.2" % Test))
 
   val avro4sVersion: Def.Initialize[String] = Def.setting {
     if (Common.isScala3.value) "5.0.9" else "4.1.1"
@@ -282,7 +282,7 @@ object Dependencies {
     // see Pekko gRPC version in plugins.sbt
     libraryDependencies ++= Seq(
       // https://github.com/googleapis/java-bigquerystorage/tree/master/proto-google-cloud-bigquerystorage-v1
-      "com.google.api.grpc" % "proto-google-cloud-bigquerystorage-v1" % "3.22.1" % "protobuf-src",
+      "com.google.api.grpc" % "proto-google-cloud-bigquerystorage-v1" % "3.41.0" % "protobuf-src",
       "org.apache.avro" % "avro" % AvroVersion % "provided",
       "org.apache.arrow" % "arrow-vector" % ArrowVersion % "provided",
       "io.grpc" % "grpc-auth" % org.apache.pekko.grpc.gen.BuildInfo.grpcVersion,
@@ -306,7 +306,10 @@ object Dependencies {
     // see Pekko gRPC version in plugins.sbt
     libraryDependencies ++= Seq(
       // https://github.com/googleapis/java-pubsub/tree/master/proto-google-cloud-pubsub-v1/
-      "com.google.cloud" % "google-cloud-pubsub" % "1.149.0" % "protobuf-src",
+      "com.google.cloud" % "google-cloud-pubsub" % "1.163.0" % "protobuf-src",
+      // google-cloud-pubsub no longer depends on grpc-grpclb, but the classes generated from its protos
+      // are part of our published jar, so keep generating them for binary compatibility
+      "io.grpc" % "grpc-grpclb" % org.apache.pekko.grpc.gen.BuildInfo.grpcVersion % "protobuf-src",
       "io.grpc" % "grpc-auth" % org.apache.pekko.grpc.gen.BuildInfo.grpcVersion,
       "com.google.auth" % "google-auth-library-oauth2-http" % GoogleAuthVersion,
       "com.google.protobuf" % "protobuf-java" % protobufJavaVersion % Runtime,
@@ -462,7 +465,7 @@ object Dependencies {
       "org.apache.pekko" %% "pekko-http-xml" % PekkoHttpVersion,
       "software.amazon.awssdk" % "auth" % AwsSdk2Version,
       // in-memory filesystem for file related tests
-      "com.google.jimfs" % "jimfs" % "1.3.1" % Test,
+      "com.google.jimfs" % "jimfs" % "1.3.2" % Test,
       "org.scalacheck" %% "scalacheck" % scalaCheckVersion % Test,
       "org.scalatestplus" %% scalaTestScalaCheckArtifact % scalaTestScalaCheckVersion % Test) ++
     wireMockDependencies)
