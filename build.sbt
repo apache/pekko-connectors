@@ -501,6 +501,8 @@ lazy val billOfMaterials = Project("bill-of-materials", file("bill-of-materials"
 
 val mimaCompareVersion = "1.0.2"
 val noMimaChecks = Set("couchbase3", "jakartams", "aws.api.pekko.http", "mqttv5")
+// modules that have no Scala 3 build in the mimaCompareVersion release
+val noScala3MimaChecks = Set("mongodb", "slick")
 
 def pekkoConnectorProject(projectId: String,
     moduleName: String,
@@ -515,7 +517,7 @@ def pekkoConnectorProject(projectId: String,
       AutomaticModuleName.settings(s"pekko.stream.connectors.$moduleName"),
       mimaPreviousArtifacts := {
         if (noMimaChecks.contains(moduleName) ||
-          (moduleName == "slick" && scalaVersion.value.startsWith("3"))) {
+          (noScala3MimaChecks.contains(moduleName) && scalaVersion.value.startsWith("3"))) {
           Set.empty
         } else {
           Set(organization.value %% name.value % mimaCompareVersion)
