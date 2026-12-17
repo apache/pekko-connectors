@@ -119,6 +119,7 @@ Java
 
 @@@ warning
 Note that throughput settings `maxRecordsPerSecond` and `maxBytesPerSecond` are vital to minimize server errors (like `ProvisionedThroughputExceededException`) and retries, and thus achieve a higher publication rate.
+For Kinesis Data Streams, the byte throttle counts the raw data bytes plus the UTF-8 bytes of the partition key supplied by the caller. An omitted key contributes no bytes.
 @@@
 
 The Flow/Sink can now be created.
