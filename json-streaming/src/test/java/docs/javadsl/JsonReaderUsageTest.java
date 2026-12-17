@@ -15,7 +15,10 @@ package docs.javadsl;
 
 import static org.hamcrest.CoreMatchers.hasItems;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -36,6 +39,38 @@ import org.junit.jupiter.api.extension.ExtendWith;
 public class JsonReaderUsageTest {
 
   private static ActorSystem system;
+
+  @Test
+  public void frameTheWholeResponseOrSelectEachNestedDocument() throws Exception {
+    final ByteString response =
+        ByteString.fromString(
+            "{\"size\": 2, \"rows\": ["
+                + "{\"id\": 1, \"doc\": {\"name\": \"first\"}},"
+                + "{\"id\": 2, \"doc\": {\"name\": \"second\"}}]}");
+
+    // #framing
+    final CompletionStage<List<ByteString>> frames =
+        Source.single(response).via(JsonFraming.objectScanner(1024)).runWith(Sink.seq(), system);
+    // #framing
+
+    // #usage
+    final CompletionStage<List<ByteString>> documents =
+        Source.single(response).via(JsonReader.select("$.rows[*].doc")).runWith(Sink.seq(), system);
+    // #usage
+
+    final ObjectMapper mapper =
+        new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    final List<ByteString> framed = frames.toCompletableFuture().get(5, TimeUnit.SECONDS);
+    assertEquals(1, framed.size());
+    assertEquals(
+        mapper.readTree(response.utf8String()), mapper.readTree(framed.get(0).utf8String()));
+    final List<ByteString> selected = documents.toCompletableFuture().get(5, TimeUnit.SECONDS);
+    assertEquals(2, selected.size());
+    assertEquals(
+        mapper.readTree("{\"name\":\"first\"}"), mapper.readTree(selected.get(0).utf8String()));
+    assertEquals(
+        mapper.readTree("{\"name\":\"second\"}"), mapper.readTree(selected.get(1).utf8String()));
+  }
 
   @Test
   public void jsonParser() throws InterruptedException, ExecutionException, TimeoutException {
@@ -59,10 +94,8 @@ public class JsonReaderUsageTest {
                 + "}"
                 + "]}");
 
-    // #usage
     final CompletionStage<List<ByteString>> resultStage =
         Source.single(doc).via(JsonReader.select("$.rows[*].doc")).runWith(Sink.seq(), system);
-    // #usage
 
     resultStage
         .thenAccept(

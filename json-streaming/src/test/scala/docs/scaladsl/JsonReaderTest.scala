@@ -13,11 +13,12 @@
 
 package docs.scaladsl
 
+import com.fasterxml.jackson.databind.{ DeserializationFeature, ObjectMapper }
 import org.apache.pekko
 import pekko.actor.ActorSystem
 import pekko.stream.connectors.json.scaladsl.JsonReader
 import pekko.stream.connectors.testkit.scaladsl.LogCapturing
-import pekko.stream.scaladsl.{ Sink, Source }
+import pekko.stream.scaladsl.{ JsonFraming, Sink, Source }
 import pekko.util.ByteString
 import org.jsfr.json.compiler.JsonPathCompiler
 import org.jsfr.json.exception.JsonSurfingException
@@ -52,13 +53,35 @@ class JsonReaderTest extends AnyWordSpec with Matchers with BeforeAndAfterAll wi
     """.stripMargin
 
   "JSON parsing support" must {
-    "properly parse and push only the elements wanted" in {
+    "frame the whole response or select each nested document" in {
+      val response = ByteString("""{
+        |  "size": 2,
+        |  "rows": [
+        |    {"id": 1, "doc": {"name": "first"}},
+        |    {"id": 2, "doc": {"name": "second"}}
+        |  ]
+        |}""".stripMargin)
+
+      // #framing
+      val frames = Source.single(response).via(JsonFraming.objectScanner(1024)).runWith(Sink.seq)
+      // #framing
+
       // #usage
+      val documents = Source.single(response).via(JsonReader.select("$.rows[*].doc")).runWith(Sink.seq)
+      // #usage
+
+      val mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+      val framed = Await.result(frames, timeout).map(bytes => mapper.readTree(bytes.utf8String))
+      val selected = Await.result(documents, timeout).map(bytes => mapper.readTree(bytes.utf8String))
+      framed shouldBe Seq(mapper.readTree(response.utf8String))
+      selected shouldBe Seq(mapper.readTree("""{"name":"first"}"""), mapper.readTree("""{"name":"second"}"""))
+    }
+
+    "properly parse and push only the elements wanted" in {
       val results = Source
         .single(ByteString.fromString(baseDocument))
         .via(JsonReader.select("$.rows[*].doc"))
         .runWith(Sink.seq)
-      // #usage
 
       val streamed = Await.result(results, timeout)
       streamed shouldBe expectedElements.map(ByteString.fromString)
