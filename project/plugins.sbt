@@ -31,6 +31,12 @@ addSbtPlugin("com.github.sbt" % "sbt-unidoc" % "0.6.1")
 addSbtPlugin("com.thoughtworks.sbt-api-mappings" % "sbt-api-mappings" % "3.1.1")
 // Pekko gRPC -- sync with PekkoGrpcBinaryVersion in Dependencies.scala
 addSbtPlugin("org.apache.pekko" % "pekko-grpc-sbt-plugin" % "2.0.0")
+// EXPERIMENTAL: force the final ScalaPB 1.0.0 and sbt-protoc 1.1.0 releases. pekko-grpc-sbt-plugin 2.0.0 was
+// built with ScalaPB 1.0.0-alpha.6 and sbt-protoc 1.1.0-RC2. Sync with ScalaPBVersion in Dependencies.scala
+addSbtPlugin("com.thesamet" % "sbt-protoc" % "1.1.0")
+libraryDependencies += "com.thesamet.scalapb" %% "compilerplugin" % "1.0.0"
+// the forced versions evict the ones pekko-grpc-sbt-plugin depends on
+evictionErrorLevel := Level.Info
 // templating
 addSbtPlugin("com.github.sbt" % "sbt-boilerplate" % "0.8.1")
 // Run JUnit 5 tests with sbt
