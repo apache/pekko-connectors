@@ -24,7 +24,7 @@ object Dependencies {
   val PekkoVersion = PekkoCoreDependency.version
   val PekkoBinaryVersion = PekkoCoreDependency.default.link
 
-  val InfluxDBJavaVersion = "2.25"
+  val InfluxDBJavaVersion = "2.23"
 
   val AvroVersion = "1.11.5"
 
@@ -238,7 +238,7 @@ object Dependencies {
   val Ftp = Seq(
     libraryDependencies ++= Seq(
       "commons-net" % "commons-net" % "3.13.0",
-      "com.hierynomus" % "sshj" % "0.50.0",
+      "com.hierynomus" % "sshj" % "0.40.0",
       "org.slf4j" % "slf4j-api" % Slf4jVersion % Test,
       "ch.qos.logback" % "logback-classic" % LogbackVersion % Test) ++ Mockito)
 
