@@ -56,6 +56,8 @@ Java
 
 Any API method that allows reading from and writing to Opensearch takes an instance of @apidoc[ElasticsearchParams$].
 
+Pass index names as plain strings, not URL-encoded paths. For example, `logs%61` refers to the index named `logs%61`, not `logsa`.
+
 `ElasticsearchParams` has be constructed based on the Opensearch API version that you're targeting: 
 
 Scala
