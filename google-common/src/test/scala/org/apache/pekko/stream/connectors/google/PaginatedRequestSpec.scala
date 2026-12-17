@@ -13,9 +13,9 @@
 
 package org.apache.pekko.stream.connectors.google
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport._
 import org.apache.pekko
 import pekko.actor.ActorSystem
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport._
 import pekko.http.scaladsl.model.HttpMethods.GET
 import pekko.http.scaladsl.model.HttpRequest
 import pekko.stream.connectors.google.scaladsl.Paginated
@@ -28,7 +28,6 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
-import spray.json.{ JsObject, JsString, JsValue }
 
 class PaginatedRequestSpec
     extends TestKit(ActorSystem("PaginatedRequestSpec"))
@@ -44,10 +43,7 @@ class PaginatedRequestSpec
   }
 
   implicit val patience: PatienceConfig = PatienceConfig(remainingOrDefault)
-  implicit val paginated: Paginated[JsValue] = _.asJsObject.fields.get("pageToken").flatMap {
-    case JsString(value) => Some(value)
-    case _               => None
-  }
+  implicit val paginated: Paginated[TestJson] = _.pageToken
 
   "PaginatedRequest" should {
 
@@ -61,9 +57,9 @@ class PaginatedRequestSpec
             .header("Authorization", "Bearer yyyy.c.an-access-token")
             .willReturn(success("{}", "application/json"))))
 
-      val result = PaginatedRequest[JsValue](HttpRequest(GET, "https://example.com")).runWith(Sink.head)
+      val result = PaginatedRequest[TestJson](HttpRequest(GET, "https://example.com")).runWith(Sink.head)
 
-      result.futureValue shouldBe JsObject.empty
+      result.futureValue shouldBe TestJson.empty
       hoverfly.reset()
     }
 
@@ -83,9 +79,9 @@ class PaginatedRequestSpec
             .header("Authorization", "Bearer yyyy.c.an-access-token")
             .willReturn(success("{}", "application/json"))))
 
-      val result = PaginatedRequest[JsValue](HttpRequest(GET, "https://example.com")).runWith(Sink.seq)
+      val result = PaginatedRequest[TestJson](HttpRequest(GET, "https://example.com")).runWith(Sink.seq)
 
-      result.futureValue shouldBe Seq(JsObject("pageToken" -> JsString("nextPage")), JsObject.empty)
+      result.futureValue shouldBe Seq(TestJson(Some("nextPage")), TestJson.empty)
       hoverfly.reset()
     }
 
@@ -105,9 +101,9 @@ class PaginatedRequestSpec
             .header("Authorization", "Bearer yyyy.c.an-access-token")
             .willReturn(success("{}", "application/json"))))
 
-      val result = PaginatedRequest[JsValue](HttpRequest(GET, "https://example.com")).runWith(Sink.seq)
+      val result = PaginatedRequest[TestJson](HttpRequest(GET, "https://example.com")).runWith(Sink.seq)
 
-      result.futureValue shouldBe Seq(JsObject("pageToken" -> JsString("===")), JsObject.empty)
+      result.futureValue shouldBe Seq(TestJson(Some("===")), TestJson.empty)
       hoverfly.reset()
     }
   }

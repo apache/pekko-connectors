@@ -11,13 +11,13 @@
  * Copyright (C) 2016-2020 Lightbend Inc. <https://www.lightbend.com>
  */
 
-package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray
+package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter
 
-import spray.json.{JsObject, JsValue, ProductFormats, StandardFormats}
+import com.github.plokhotnyuk.jsoniter_scala.core.{JsonReader, JsonWriter}
 
 import scala.reflect.{classTag, ClassTag}
 
-trait BigQueryProductFormatsInstances { this: BigQueryProductFormats with ProductFormats with StandardFormats =>
+trait BigQueryProductFormatsInstances { this: BigQueryProductFormats =>
 [#  // Case classes with 1 parameters
 
   def bigQueryJsonFormat1[[#P1: BigQueryJsonFormat#], T <: Product: ClassTag](construct: ([#P1#]) => T): BigQueryRootJsonFormat[T] = {
@@ -26,16 +26,10 @@ trait BigQueryProductFormatsInstances { this: BigQueryProductFormats with Produc
   }
   def bigQueryJsonFormat[[#P1: BigQueryJsonFormat#], T <: Product](construct: ([#P1#]) => T, [#fieldName1: String#]): BigQueryRootJsonFormat[T] =
     new BigQueryRootJsonFormat[T] {
-      def write(p: T) = {
-        val fields = new collection.mutable.ListBuffer[(String, JsValue)]
-        fields.sizeHint(1 * 2)
-        [#fields ++= productElement##2Field[P1](fieldName1, p, 0)#
-        ]
-        JsObject(fields.toSeq: _*)
-      }
-      def read(value: JsValue) = {
-        val f = value.asJsObject.fields("f")
-        [#val p1V = fromBigQueryField[P1](f, fieldName1, 0)#
+      private val writer = productWriter([#fieldName1 -> implicitly[BigQueryJsonWriter[P1]]#])
+      def write(p: T, out: JsonWriter): Unit = writer.write(p, out)
+      def read(in: JsonReader): T = readRow(in) { row =>
+        [#val p1V = row.next[P1](fieldName1)#
         ]
         construct([#p1V#])
       }

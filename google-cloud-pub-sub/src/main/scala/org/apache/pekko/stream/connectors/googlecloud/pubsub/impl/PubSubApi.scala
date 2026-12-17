@@ -13,11 +13,13 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.pubsub.impl
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport._
+import com.github.plokhotnyuk.jsoniter_scala.core.{ JsonReader, JsonValueCodec, JsonWriter }
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 import org.apache.pekko
 import pekko.actor.ActorSystem
 import pekko.annotation.InternalApi
 import pekko.http.scaladsl.Http.HostConnectionPool
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport._
 import pekko.http.scaladsl.marshalling.Marshal
 import pekko.http.scaladsl.model.HttpMethods.POST
 import pekko.http.scaladsl.model._
@@ -28,8 +30,6 @@ import pekko.stream.connectors.google.implicits._
 import pekko.stream.connectors.googlecloud.pubsub._
 import pekko.stream.scaladsl.{ Flow, FlowWithContext }
 import pekko.{ Done, NotUsed }
-import spray.json.DefaultJsonProtocol._
-import spray.json._
 
 import java.time.Instant
 import scala.collection.immutable
@@ -62,88 +62,106 @@ private[pubsub] object PubSubApi extends PubSubApi {
 
 }
 
+/**
+ * The JSON of the Pub/Sub REST API. The model classes are not case classes, so the codecs are derived
+ * for case classes that mirror the JSON and are then mapped to the model.
+ */
+@InternalApi
+private[impl] object PubSubApiJson {
+
+  private final case class PublishMessageJson(
+      data: String,
+      orderingKey: Option[String],
+      attributes: Option[immutable.Map[String, String]])
+
+  private final case class PublishRequestJson(messages: Seq[PublishMessageJson])
+
+  private final case class PublishResponseJson(messageIds: Seq[String])
+
+  private final case class PubSubMessageJson(
+      messageId: String,
+      publishTime: Instant,
+      data: Option[String],
+      orderingKey: Option[String],
+      attributes: Option[immutable.Map[String, String]])
+
+  private final case class ReceivedMessageJson(ackId: String, message: PubSubMessageJson)
+
+  private final case class PullResponseJson(receivedMessages: Option[Seq[ReceivedMessageJson]])
+
+  private final case class AcknowledgeRequestJson(ackIds: Seq[String])
+
+  // A collection is written even when it is empty and has to be there to be read, as it was before.
+
+  private val publishRequestJsonCodec: JsonValueCodec[PublishRequestJson] = JsonCodecMaker.make(
+    CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
+
+  private val publishResponseJsonCodec: JsonValueCodec[PublishResponseJson] = JsonCodecMaker.make(
+    CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
+
+  private val pullResponseJsonCodec: JsonValueCodec[PullResponseJson] = JsonCodecMaker.make(
+    CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
+
+  private val acknowledgeRequestJsonCodec: JsonValueCodec[AcknowledgeRequestJson] = JsonCodecMaker.make(
+    CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
+
+  val pullRequestCodec: JsonValueCodec[PullRequest] = JsonCodecMaker.make
+
+  val publishRequestCodec: JsonValueCodec[PublishRequest] =
+    mapped(publishRequestJsonCodec)(
+      json => PublishRequest(json.messages.map(m => PublishMessage(m.data, m.attributes, m.orderingKey))),
+      request =>
+        PublishRequestJson(request.messages.map(m => PublishMessageJson(m.data, m.orderingKey, m.attributes))))
+
+  val publishResponseCodec: JsonValueCodec[PublishResponse] =
+    mapped(publishResponseJsonCodec)(
+      json => PublishResponse(json.messageIds),
+      response => PublishResponseJson(response.messageIds))
+
+  val pullResponseCodec: JsonValueCodec[PullResponse] =
+    mapped(pullResponseJsonCodec)(
+      json =>
+        PullResponse(json.receivedMessages.map(_.map { received =>
+          val m = received.message
+          ReceivedMessage(received.ackId,
+            PubSubMessage(m.data, m.attributes, m.messageId, m.publishTime, m.orderingKey))
+        })),
+      response =>
+        PullResponseJson(response.receivedMessages.map(_.map { received =>
+          val m = received.message
+          ReceivedMessageJson(received.ackId,
+            PubSubMessageJson(m.messageId, m.publishTime, m.data, m.orderingKey, m.attributes))
+        })))
+
+  val acknowledgeRequestCodec: JsonValueCodec[AcknowledgeRequest] =
+    mapped(acknowledgeRequestJsonCodec)(
+      json => AcknowledgeRequest(json.ackIds: _*),
+      request => AcknowledgeRequestJson(request.ackIds))
+
+  private def mapped[A <: AnyRef, J](codec: JsonValueCodec[J])(read: J => A, write: A => J): JsonValueCodec[A] =
+    new JsonValueCodec[A] {
+      override def decodeValue(in: JsonReader, default: A): A = {
+        val json = codec.decodeValue(in, codec.nullValue)
+        if (json == null) in.decodeError("expected a JSON object") else read(json)
+      }
+      override def encodeValue(x: A, out: JsonWriter): Unit = codec.encodeValue(write(x), out)
+      override def nullValue: A = null.asInstanceOf[A]
+    }
+}
+
 @InternalApi
 private[pubsub] trait PubSubApi {
   def PubSubGoogleApisHost: String
   def PubSubGoogleApisPort: Int
   def isEmulated: Boolean
 
-  private implicit val instantFormat: RootJsonFormat[Instant] = new RootJsonFormat[Instant] {
-    override def read(jsValue: JsValue): Instant = jsValue match {
-      case JsString(time) => Instant.parse(time)
-      case _              => deserializationError("Instant required as a string of RFC3339 UTC Zulu format.")
-    }
-    override def write(instant: Instant): JsValue = JsString(instant.toString)
-  }
+  import PubSubApiJson._
 
-  private implicit val pubSubMessageFormat: RootJsonFormat[PubSubMessage] =
-    new RootJsonFormat[PubSubMessage] {
-      override def read(json: JsValue): PubSubMessage = {
-        val fields = json.asJsObject.fields
-        PubSubMessage(
-          fields.get("data").map(_.convertTo[String]),
-          fields.get("attributes").map(_.convertTo[Map[String, String]]),
-          fields("messageId").convertTo[String],
-          fields("publishTime").convertTo[Instant],
-          fields.get("orderingKey").map(_.convertTo[String]))
-      }
-      override def write(m: PubSubMessage): JsValue =
-        JsObject(
-          Seq(
-            "messageId" -> m.messageId.toJson,
-            "publishTime" -> m.publishTime.toJson)
-          ++ m.data.map(data => "data" -> data.toJson)
-          ++ m.orderingKey.map(orderingKey => "orderingKey" -> orderingKey.toJson)
-          ++ m.attributes.map(attributes => "attributes" -> attributes.toJson): _*)
-    }
-
-  private implicit val publishMessageFormat: RootJsonFormat[PublishMessage] = new RootJsonFormat[PublishMessage] {
-    def read(json: JsValue): PublishMessage = {
-      val data = json.asJsObject.fields("data").convertTo[String]
-      val attributes = json.asJsObject.fields("attributes").convertTo[immutable.Map[String, String]]
-      val orderingKey = json.asJsObject.fields.get("orderingKey").map(_.convertTo[String])
-      PublishMessage(data, Some(attributes), orderingKey)
-    }
-    def write(m: PublishMessage): JsValue =
-      JsObject(
-        Seq("data" -> JsString(m.data)) ++
-        m.orderingKey.map(orderingKey => "orderingKey" -> orderingKey.toJson) ++
-        m.attributes.map(a => "attributes" -> a.toJson): _*)
-  }
-
-  private implicit val pubSubRequestFormat: RootJsonFormat[PublishRequest] = new RootJsonFormat[PublishRequest] {
-    def read(json: JsValue): PublishRequest =
-      PublishRequest(json.asJsObject.fields("messages").convertTo[Seq[PublishMessage]])
-    def write(pr: PublishRequest): JsValue = JsObject("messages" -> pr.messages.toJson)
-  }
-  private implicit val gcePubSubResponseFormat: RootJsonFormat[PublishResponse] = new RootJsonFormat[PublishResponse] {
-    def read(json: JsValue): PublishResponse =
-      PublishResponse(json.asJsObject.fields("messageIds").convertTo[Seq[String]])
-    def write(pr: PublishResponse): JsValue = JsObject("messageIds" -> pr.messageIds.toJson)
-  }
-
-  private implicit val receivedMessageFormat: RootJsonFormat[ReceivedMessage] = new RootJsonFormat[ReceivedMessage] {
-    def read(json: JsValue): ReceivedMessage =
-      ReceivedMessage(json.asJsObject.fields("ackId").convertTo[String],
-        json.asJsObject.fields("message").convertTo[PubSubMessage])
-    def write(rm: ReceivedMessage): JsValue =
-      JsObject("ackId" -> rm.ackId.toJson, "message" -> rm.message.toJson)
-  }
-  private implicit val pubSubPullResponseFormat: RootJsonFormat[PullResponse] = new RootJsonFormat[PullResponse] {
-    def read(json: JsValue): PullResponse =
-      PullResponse(json.asJsObject.fields.get("receivedMessages").map(_.convertTo[Seq[ReceivedMessage]]))
-    def write(pr: PullResponse): JsValue =
-      pr.receivedMessages.map(rm => JsObject("receivedMessages" -> rm.toJson)).getOrElse(JsObject.empty)
-  }
-
-  private implicit val acknowledgeRequestFormat: RootJsonFormat[AcknowledgeRequest] =
-    new RootJsonFormat[AcknowledgeRequest] {
-      def read(json: JsValue): AcknowledgeRequest =
-        AcknowledgeRequest(json.asJsObject.fields("ackIds").convertTo[Seq[String]]: _*)
-      def write(ar: AcknowledgeRequest): JsValue = JsObject("ackIds" -> ar.ackIds.toJson)
-    }
-  private implicit val pullRequestFormat: RootJsonFormat[PullRequest] =
-    DefaultJsonProtocol.jsonFormat2(PullRequest.apply)
+  private implicit val pullRequestFormat: JsonValueCodec[PullRequest] = pullRequestCodec
+  private implicit val pullResponseFormat: JsonValueCodec[PullResponse] = pullResponseCodec
+  private implicit val acknowledgeRequestFormat: JsonValueCodec[AcknowledgeRequest] = acknowledgeRequestCodec
+  private implicit val publishRequestFormat: JsonValueCodec[PublishRequest] = publishRequestCodec
+  private implicit val publishResponseFormat: JsonValueCodec[PublishResponse] = publishResponseCodec
 
   private def scheme: String = if (isEmulated) "http" else "https"
 

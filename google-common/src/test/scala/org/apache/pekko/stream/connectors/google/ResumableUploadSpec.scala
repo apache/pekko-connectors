@@ -13,9 +13,9 @@
 
 package org.apache.pekko.stream.connectors.google
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport._
 import org.apache.pekko
 import pekko.actor.ActorSystem
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport._
 import pekko.http.scaladsl.model.HttpMethods.POST
 import pekko.http.scaladsl.model.{ ContentTypes, HttpRequest, Uri }
 import pekko.http.scaladsl.unmarshalling.{ FromResponseUnmarshaller, Unmarshaller }
@@ -30,7 +30,6 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpecLike
-import spray.json.{ JsObject, JsValue }
 
 class ResumableUploadSpec
     extends TestKit(ActorSystem("ResumableUploadSpec"))
@@ -79,18 +78,18 @@ class ResumableUploadSpec
             .willReturn(created().header("Content-Type", "application/json").body("{}"))))
 
       import implicits._
-      implicit val um: FromResponseUnmarshaller[JsValue] =
-        Unmarshaller.messageUnmarshallerFromEntityUnmarshaller(sprayJsValueUnmarshaller).withDefaultRetry
+      implicit val um: FromResponseUnmarshaller[TestJson] =
+        Unmarshaller.messageUnmarshallerFromEntityUnmarshaller(unmarshaller[TestJson]).withDefaultRetry
 
       val result = Source
         .single(ByteString("helloworld"))
         .runWith(
-          ResumableUpload[JsValue](
+          ResumableUpload[TestJson](
             HttpRequest(POST,
               Uri("https://example.com?uploadType=resumable"),
               List(`X-Upload-Content-Type`(ContentTypes.`application/octet-stream`)))))
 
-      result.futureValue shouldEqual JsObject.empty
+      result.futureValue shouldEqual TestJson.empty
     }
 
   }

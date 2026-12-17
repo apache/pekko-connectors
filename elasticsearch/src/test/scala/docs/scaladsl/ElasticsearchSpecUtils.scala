@@ -40,13 +40,26 @@ trait ElasticsearchSpecUtils { this: AnyWordSpec with ScalaFutures =>
   def http: HttpExt
 
   // #define-class
-  import spray.json._
-  import DefaultJsonProtocol._
+  import com.github.plokhotnyuk.jsoniter_scala.core._
+  import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 
   case class Book(title: String, shouldSkip: Option[Boolean] = None, price: Int = 10)
 
-  implicit val format: JsonFormat[Book] = jsonFormat3(Book.apply)
+  implicit val format: JsonValueCodec[Book] = JsonCodecMaker.make(CodecMakerConfig.withTransientDefault(false))
   // #define-class
+
+  private val jsonFieldsCodec: JsonValueCodec[Map[String, String]] = {
+    implicit val text: JsonValueCodec[String] = new JsonValueCodec[String] {
+      override def decodeValue(in: JsonReader, default: String): String =
+        new String(in.readRawValAsBytes(), java.nio.charset.StandardCharsets.UTF_8)
+      override def encodeValue(x: String, out: JsonWriter): Unit = throw new UnsupportedOperationException
+      override def nullValue: String = null
+    }
+    JsonCodecMaker.make
+  }
+
+  /** The fields of a JSON object, each with its value as JSON text. */
+  def jsonFields(json: String): Map[String, String] = readFromString(json)(jsonFieldsCodec)
 
   def register(connectionSettings: ElasticsearchConnectionSettings,
       indexName: String,

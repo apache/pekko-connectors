@@ -15,9 +15,10 @@ package org.apache.pekko.stream.connectors.googlecloud.bigquery.model
 
 import org.apache.pekko
 import pekko.stream.connectors.google.scaladsl.Paginated
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRestJsonProtocol._
+import RestJsonCodecs._
 import com.fasterxml.jackson.annotation.{ JsonCreator, JsonProperty }
-import spray.json.{ JsonFormat, RootJsonFormat }
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 
 import java.util
 
@@ -97,7 +98,8 @@ object Table {
       numRows.toScala,
       location.toScala)
 
-  implicit val format: RootJsonFormat[Table] = jsonFormat5(apply)
+  implicit val format: JsonValueCodec[Table] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -143,7 +145,8 @@ object TableReference {
   def create(projectId: util.Optional[String], datasetId: String, tableId: util.Optional[String]) =
     TableReference(projectId.toScala, datasetId, tableId.toScala)
 
-  implicit val referenceFormat: JsonFormat[TableReference] = jsonFormat3(apply)
+  implicit val referenceFormat: JsonValueCodec[TableReference] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -188,7 +191,8 @@ object TableSchema {
   @varargs
   def create(fields: TableFieldSchema*) = TableSchema(fields.toList)
 
-  implicit val format: JsonFormat[TableSchema] = jsonFormat1(apply)
+  implicit val format: JsonValueCodec[TableSchema] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -274,8 +278,9 @@ object TableFieldSchema {
       fields: TableFieldSchema*) =
     TableFieldSchema(name, `type`, mode.toScala, if (fields.nonEmpty) Some(fields.toList) else None)
 
-  implicit val format: JsonFormat[TableFieldSchema] = lazyFormat(
-    jsonFormat(apply, "name", "type", "mode", "fields"))
+  implicit val format: JsonValueCodec[TableFieldSchema] =
+    JsonCodecMaker.make(
+      CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true).withAllowRecursiveTypes(true))
 }
 
 final case class TableFieldSchemaType private[bigquery] (value: String) extends StringEnum
@@ -325,7 +330,7 @@ object TableFieldSchemaType {
   val Record = TableFieldSchemaType("RECORD")
   def record = Record
 
-  implicit val format: JsonFormat[TableFieldSchemaType] = StringEnum.jsonFormat(apply)
+  implicit val format: JsonValueCodec[TableFieldSchemaType] = StringEnum.jsonFormat(apply)
 }
 
 final case class TableFieldSchemaMode private[bigquery] (value: String) extends StringEnum
@@ -345,7 +350,7 @@ object TableFieldSchemaMode {
   val Repeated = TableFieldSchemaMode("REPEATED")
   def repeated = Repeated
 
-  implicit val format: JsonFormat[TableFieldSchemaMode] = StringEnum.jsonFormat(apply)
+  implicit val format: JsonValueCodec[TableFieldSchemaMode] = StringEnum.jsonFormat(apply)
 }
 
 /**
@@ -403,6 +408,7 @@ object TableListResponse {
       totalItems: util.OptionalInt) =
     TableListResponse(nextPageToken.toScala, tables.toScala.map(_.asScala.toList), totalItems.toScala)
 
-  implicit val format: RootJsonFormat[TableListResponse] = jsonFormat3(apply)
+  implicit val format: JsonValueCodec[TableListResponse] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
   implicit val paginated: Paginated[TableListResponse] = _.nextPageToken
 }

@@ -28,8 +28,7 @@ import pekko.stream.connectors.elasticsearch.{
 }
 import pekko.stream.stage.{ GraphStage, GraphStageLogic, OutHandler, StageLogging }
 import pekko.stream.{ Attributes, Materializer, Outlet, SourceShape }
-import spray.json.DefaultJsonProtocol._
-import spray.json._
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 
 import scala.concurrent.ExecutionContext
 import scala.util.{ Failure, Success, Try }
@@ -82,23 +81,13 @@ object ElasticsearchSourceStage {
    * INTERNAL API
    *
    * Construct a JSON search body from parameters. Keys are properly escaped
-   * using spray-json; values are treated as raw JSON.
+   * as JSON strings; values are treated as raw JSON.
    */
   @InternalApi
-  private[elasticsearch] def buildSearchBody(params: Map[String, String]): String = {
-    val sb = new StringBuilder()
-    sb.append('{')
-    var first = true
-    params.foreach {
-      case (name, json) =>
-        if (first) first = false else sb.append(',')
-        sb.append(name.toJson.compactPrint)
-        sb.append(':')
-        sb.append(json)
-    }
-    sb.append('}')
-    sb.toString
-  }
+  private[elasticsearch] def buildSearchBody(params: Map[String, String]): String =
+    params
+      .map { case (name, json) => s"${ElasticsearchJson.quote(name)}:$json" }
+      .mkString("{", ",", "}")
 }
 
 /**
@@ -214,7 +203,8 @@ private[elasticsearch] final class ElasticsearchSourceLogic[T](
             .withUri(uri)
             .withEntity(
               HttpEntity(ContentTypes.`application/json`,
-                Map("scroll" -> settings.scroll, "scroll_id" -> actualScrollId).toJson.compactPrint))
+                writeToString(Map("scroll" -> settings.scroll, "scroll_id" -> actualScrollId))(
+                  ElasticsearchJson.stringMapCodec)))
             .withHeaders(settings.connection.headers)
 
           ElasticsearchApi

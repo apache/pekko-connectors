@@ -15,7 +15,7 @@ package org.apache.pekko.stream.connectors.googlecloud.bigquery.model
 
 import org.apache.pekko
 import pekko.annotation.InternalApi
-import spray.json.{ deserializationError, JsString, JsValue, JsonFormat }
+import com.github.plokhotnyuk.jsoniter_scala.core.{ JsonReader, JsonValueCodec, JsonWriter }
 
 import scala.reflect.ClassTag
 
@@ -27,11 +27,14 @@ private[model] abstract class StringEnum {
 
 @InternalApi
 private[model] object StringEnum {
-  def jsonFormat[T <: StringEnum](f: String => T)(implicit ct: ClassTag[T]): JsonFormat[T] = new JsonFormat[T] {
-    override def write(obj: T): JsValue = JsString(obj.value)
-    override def read(json: JsValue): T = json match {
-      case JsString(x) => f(x)
-      case x           => deserializationError(s"Expected ${ct.runtimeClass.getSimpleName} as JsString, but got " + x)
+  def jsonFormat[T <: StringEnum](f: String => T)(implicit ct: ClassTag[T]): JsonValueCodec[T] =
+    new JsonValueCodec[T] {
+      override def encodeValue(obj: T, out: JsonWriter): Unit = out.writeVal(obj.value)
+      override def decodeValue(in: JsonReader, default: T): T =
+        if (in.isNextToken('"')) {
+          in.rollbackToken()
+          f(in.readString(null))
+        } else in.decodeError(s"Expected ${ct.runtimeClass.getSimpleName} as string")
+      override def nullValue: T = null.asInstanceOf[T]
     }
-  }
 }

@@ -21,7 +21,7 @@ import pekko.stream.connectors.googlecloud.bigquery.e2e.{ A, B, C }
 import pekko.stream.connectors.googlecloud.bigquery.model.JobState
 import pekko.stream.connectors.googlecloud.bigquery.model.TableReference
 import pekko.stream.connectors.googlecloud.bigquery.scaladsl.schema.TableSchemaWriter
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRootJsonFormat
+import pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.BigQueryRootJsonFormat
 import pekko.testkit.TestKit
 import io.specto.hoverfly.junit.core.{ HoverflyMode, SimulationSource }
 import org.scalatest.BeforeAndAfterAll
@@ -62,10 +62,10 @@ class BigQueryEndToEndSpec
 
   "BigQuery Scala DSL" should {
 
-    import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport._
+    import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport._
     import pekko.stream.connectors.googlecloud.bigquery.scaladsl.BigQuery
     import pekko.stream.connectors.googlecloud.bigquery.scaladsl.schema.BigQuerySchemas._
-    import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryJsonProtocol._
+    import pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.BigQueryJsonProtocol._
     import pekko.stream.scaladsl.{ Sink, Source }
 
     implicit val cFormat: BigQueryRootJsonFormat[C] = bigQueryJsonFormat5(C.apply)

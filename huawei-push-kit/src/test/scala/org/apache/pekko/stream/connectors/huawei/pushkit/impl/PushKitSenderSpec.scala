@@ -121,7 +121,8 @@ class PushKitSenderSpec
 
       sender
         .send(config, "token", http, PushKitSend(false, PushKitNotification.empty), system)
-        .futureValue shouldBe ErrorResponse("""{"code":"80100003","msg":"Illegal payload","requestId":"1357"}""")
+        .futureValue shouldBe ErrorResponse(
+        """{"code": "80100003", "msg": "Illegal payload", "requestId": "1357"}""")
     }
   }
 }

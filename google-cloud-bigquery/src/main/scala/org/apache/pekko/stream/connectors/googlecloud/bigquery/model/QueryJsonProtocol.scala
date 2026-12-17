@@ -15,11 +15,12 @@ package org.apache.pekko.stream.connectors.googlecloud.bigquery.model
 
 import org.apache.pekko
 import pekko.stream.connectors.google.scaladsl.Paginated
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRestJsonProtocol._
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRootJsonReader
+import RestJsonCodecs._
+import pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.{ BigQueryRootCodecs, BigQueryRootJsonReader }
 import scala.jdk.DurationConverters._
 import com.fasterxml.jackson.annotation.{ JsonCreator, JsonIgnoreProperties, JsonProperty }
-import spray.json.{ JsonFormat, RootJsonFormat, RootJsonReader }
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 
 import java.time.Duration
 import java.{ lang, util }
@@ -174,18 +175,12 @@ object QueryRequest {
       None,
       requestId.toScala)
 
-  implicit val format: RootJsonFormat[QueryRequest] = jsonFormat(
-    apply,
-    "query",
-    "maxResults",
-    "defaultDataset",
-    "timeoutMs",
-    "dryRun",
-    "useLegacySql",
-    "location",
-    "labels",
-    "maximumBytesBilled",
-    "requestId")
+  implicit val format: JsonValueCodec[QueryRequest] =
+    JsonCodecMaker.make(
+      CodecMakerConfig
+        .withTransientEmpty(false)
+        .withRequireCollectionFields(true)
+        .withFieldNameMapper { case "timeout" => "timeoutMs" })
 }
 
 /**
@@ -341,10 +336,10 @@ object QueryResponse {
       cacheHit.toScala.map(_.booleanValue),
       numDmlAffectedRows.toScala)
 
-  implicit def reader[T <: AnyRef](
-      implicit reader: BigQueryRootJsonReader[T]): RootJsonReader[QueryResponse[T]] = {
-    implicit val format: JsonFormat[T] = lift(reader)
-    jsonFormat10(QueryResponse[T])
+  implicit def reader[T](
+      implicit reader: BigQueryRootJsonReader[T]): JsonValueCodec[QueryResponse[T]] = {
+    implicit val rowCodec: JsonValueCodec[T] = BigQueryRootCodecs.reading(reader)
+    JsonCodecMaker.make[QueryResponse[T]](CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
   }
   implicit val paginated: Paginated[QueryResponse[Any]] = _.pageToken
 }

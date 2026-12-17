@@ -13,14 +13,14 @@
 
 package org.apache.pekko.stream.connectors.google.auth
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{ readFromString, JsonValueCodec }
+import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 import org.apache.pekko
 import pekko.actor.ClassicActorSystemProvider
 import pekko.annotation.InternalApi
 import pekko.stream.Materializer
 import pekko.stream.connectors.google.RequestSettings
 import com.typesafe.config.Config
-import spray.json.DefaultJsonProtocol._
-import spray.json.{ JsonParser, RootJsonFormat }
 
 import java.time.Clock
 import scala.concurrent.Future
@@ -47,7 +47,7 @@ private[connectors] object UserAccessCredentials {
     } else {
       val src = Source.fromFile(c.getString("path"))
       val credentials =
-        try JsonParser(src.mkString).convertTo[UserAccessCredentialsFile]
+        try readFromString[UserAccessCredentialsFile](src.mkString, AccessTokenResponse.readerConfig)
         finally src.close()
       apply(
         clientId = credentials.client_id,
@@ -68,8 +68,7 @@ private[connectors] object UserAccessCredentials {
       s"refresh_token=*****," +
       s"quota_project_id=$quota_project_id)"
   }
-  implicit val userAccessCredentialsFormat: RootJsonFormat[UserAccessCredentialsFile] = jsonFormat4(
-    UserAccessCredentialsFile.apply)
+  implicit val userAccessCredentialsFormat: JsonValueCodec[UserAccessCredentialsFile] = JsonCodecMaker.make
 }
 
 @InternalApi

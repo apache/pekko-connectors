@@ -13,10 +13,9 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.model
 
-import org.apache.pekko
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRestJsonProtocol._
 import com.fasterxml.jackson.annotation.{ JsonCreator, JsonProperty }
-import spray.json.{ JsonFormat, RootJsonFormat }
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 
 import java.util
 
@@ -72,7 +71,8 @@ object Job {
       status: util.Optional[JobStatus]) =
     Job(configuration.toScala, jobReference.toScala, status.toScala)
 
-  implicit val format: RootJsonFormat[Job] = jsonFormat3(apply)
+  implicit val format: JsonValueCodec[Job] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -147,7 +147,8 @@ object JobConfiguration {
   def create(load: util.Optional[JobConfigurationLoad], labels: util.Optional[util.Map[String, String]]) =
     JobConfiguration(load.toScala, labels.toScala.map(_.asScala.toMap))
 
-  implicit val format: JsonFormat[JobConfiguration] = jsonFormat2(apply)
+  implicit val format: JsonValueCodec[JobConfiguration] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -223,7 +224,8 @@ object JobConfigurationLoad {
       writeDisposition.toScala,
       sourceFormat.toScala)
 
-  implicit val configurationLoadFormat: JsonFormat[JobConfigurationLoad] = jsonFormat5(apply)
+  implicit val configurationLoadFormat: JsonValueCodec[JobConfigurationLoad] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 final case class CreateDisposition private[bigquery] (value: String) extends StringEnum
@@ -240,7 +242,7 @@ object CreateDisposition {
   val CreateNever = CreateDisposition("CREATE_NEVER")
   def createNever = CreateNever
 
-  implicit val format: JsonFormat[CreateDisposition] = StringEnum.jsonFormat(apply)
+  implicit val format: JsonValueCodec[CreateDisposition] = StringEnum.jsonFormat(apply)
 }
 
 final case class WriteDisposition private[bigquery] (value: String) extends StringEnum
@@ -260,7 +262,7 @@ object WriteDisposition {
   val WriteEmpty = WriteDisposition("WRITE_EMPTY")
   def writeEmpty = WriteEmpty
 
-  implicit val format: JsonFormat[WriteDisposition] = StringEnum.jsonFormat(apply)
+  implicit val format: JsonValueCodec[WriteDisposition] = StringEnum.jsonFormat(apply)
 }
 
 sealed case class SourceFormat private (value: String) extends StringEnum
@@ -274,7 +276,7 @@ object SourceFormat {
   val NewlineDelimitedJsonFormat = SourceFormat("NEWLINE_DELIMITED_JSON")
   def newlineDelimitedJsonFormat = NewlineDelimitedJsonFormat
 
-  implicit val format: JsonFormat[SourceFormat] = StringEnum.jsonFormat(apply)
+  implicit val format: JsonValueCodec[SourceFormat] = StringEnum.jsonFormat(apply)
 }
 
 /**
@@ -329,7 +331,8 @@ object JobReference {
   def create(projectId: util.Optional[String], jobId: util.Optional[String], location: util.Optional[String]) =
     JobReference(projectId.toScala, jobId.toScala, location.toScala)
 
-  implicit val format: JsonFormat[JobReference] = jsonFormat3(apply)
+  implicit val format: JsonValueCodec[JobReference] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 /**
@@ -375,7 +378,8 @@ object JobStatus {
   def create(errorResult: util.Optional[ErrorProto], errors: util.Optional[util.List[ErrorProto]], state: JobState) =
     JobStatus(errorResult.toScala, errors.toScala.map(_.asScala.toList), state)
 
-  implicit val format: JsonFormat[JobStatus] = jsonFormat3(apply)
+  implicit val format: JsonValueCodec[JobStatus] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }
 
 final case class JobState private[bigquery] (value: String) extends StringEnum
@@ -395,7 +399,7 @@ object JobState {
   val Done = JobState("DONE")
   def done = Done
 
-  implicit val format: JsonFormat[JobState] = StringEnum.jsonFormat(apply)
+  implicit val format: JsonValueCodec[JobState] = StringEnum.jsonFormat(apply)
 }
 
 final case class JobCancelResponse private[bigquery] (job: Job) {
@@ -411,5 +415,6 @@ object JobCancelResponse {
    */
   def create(job: Job) = JobCancelResponse(job)
 
-  implicit val format: RootJsonFormat[JobCancelResponse] = jsonFormat1(apply)
+  implicit val format: JsonValueCodec[JobCancelResponse] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }

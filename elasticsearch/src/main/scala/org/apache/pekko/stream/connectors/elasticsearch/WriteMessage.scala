@@ -192,8 +192,8 @@ final class WriteResult[T2, C2] @InternalApi private[elasticsearch] (val message
 
   /** `reason` field value of the Elasticsearch error. */
   def errorReason: Option[String] = {
-    import spray.json._
-    error.flatMap(_.parseJson.asJsObject.fields.get("reason").map(_.asInstanceOf[JsString].value))
+    import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+    error.flatMap(readFromString[impl.ElasticsearchJson.ErrorDetails](_).reason)
   }
 
   /** Java API: `reason` field value from the Elasticsearch error */

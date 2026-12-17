@@ -49,14 +49,15 @@ private[fcm] class FcmSender {
     }
   }
 
-  implicit private val unmarshaller: FromResponseUnmarshaller[FcmSuccessResponse] = Unmarshaller.withMaterializer {
-    implicit ec => implicit mat => (response: HttpResponse) =>
-      if (response.status.isSuccess) {
-        Unmarshal(response.entity).to[FcmSuccessResponse]
-      } else {
-        Unmarshal(response.entity).to[FcmErrorResponse].map(error => throw FcmErrorException(error))
-      }
-  }.withDefaultRetry
+  implicit private val responseUnmarshaller: FromResponseUnmarshaller[FcmSuccessResponse] =
+    Unmarshaller.withMaterializer {
+      implicit ec => implicit mat => (response: HttpResponse) =>
+        if (response.status.isSuccess) {
+          Unmarshal(response.entity).to[FcmSuccessResponse]
+        } else {
+          Unmarshal(response.entity).to[FcmErrorResponse].map(error => throw FcmErrorException(error))
+        }
+    }.withDefaultRetry
 
   private case class FcmErrorException(error: FcmErrorResponse) extends Exception
 }

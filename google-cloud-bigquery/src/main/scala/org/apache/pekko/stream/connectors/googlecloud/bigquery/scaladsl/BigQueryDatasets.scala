@@ -13,9 +13,9 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl
 
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport
 import org.apache.pekko
 import pekko.actor.ClassicActorSystemProvider
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport
 import pekko.http.scaladsl.marshalling.Marshal
 import pekko.http.scaladsl.model.HttpMethods.{ DELETE, POST }
 import pekko.http.scaladsl.model.Uri.Query
@@ -53,7 +53,7 @@ private[scaladsl] trait BigQueryDatasets { this: BigQueryRest =>
       filter: Map[String, String] = Map.empty): Source[Dataset, NotUsed] =
     source { settings =>
       import BigQueryException._
-      import SprayJsonSupport._
+      import JsoniterScalaSupport._
       val uri = BigQueryEndpoints.datasets(settings.projectId)
       val query = ("maxResults" -> maxResults) ?+:
         ("all" -> all) ?+:
@@ -72,7 +72,7 @@ private[scaladsl] trait BigQueryDatasets { this: BigQueryRest =>
   def dataset(datasetId: String)(implicit system: ClassicActorSystemProvider,
       settings: GoogleSettings): Future[Dataset] = {
     import BigQueryException._
-    import SprayJsonSupport._
+    import JsoniterScalaSupport._
     val uri = BigQueryEndpoints.dataset(settings.projectId, datasetId)
     singleRequest[Dataset](HttpRequest(uri = uri))
   }
@@ -100,7 +100,7 @@ private[scaladsl] trait BigQueryDatasets { this: BigQueryRest =>
   def createDataset(dataset: Dataset)(implicit system: ClassicActorSystemProvider,
       settings: GoogleSettings): Future[Dataset] = {
     import BigQueryException._
-    import SprayJsonSupport._
+    import JsoniterScalaSupport._
     implicit val ec: ExecutionContext = ExecutionContext.parasitic
     val uri = BigQueryEndpoints.datasets(settings.projectId)
     Marshal(dataset).to[RequestEntity].flatMap { entity =>

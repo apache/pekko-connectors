@@ -13,14 +13,16 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.scaladsl
 
-import _root_.spray.json._
+import com.github.pjfanning.pekkohttpjsoniterscala.JsoniterScalaSupport._
+import com.github.plokhotnyuk.jsoniter_scala.core.{ writeToString, JsonReader, JsonValueCodec }
+import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 import org.apache.pekko
 import pekko.actor.ActorSystem
-import pekko.http.scaladsl.marshallers.sprayjson.SprayJsonSupport._
 import pekko.stream.connectors.google.auth.NoCredentials
 import pekko.stream.connectors.google.{ GoogleAttributes, GoogleSettings }
 import pekko.stream.connectors.googlecloud.bigquery.model.JobReference
 import pekko.stream.connectors.googlecloud.bigquery.model.QueryResponse
+import pekko.stream.connectors.googlecloud.bigquery.scaladsl.jsoniter.BigQueryRootJsonReader
 import pekko.stream.connectors.googlecloud.bigquery.{ BigQueryEndpoints, HoverflySupport }
 import pekko.stream.scaladsl.Sink
 import pekko.testkit.TestKit
@@ -45,17 +47,21 @@ class BigQueryQueriesSpec
     super.afterAll()
   }
 
-  implicit def queryResponseFormat[T: JsonFormat]: RootJsonFormat[QueryResponse[T]] = {
-    import DefaultJsonProtocol._
-    jsonFormat10(QueryResponse[T])
+  // the rows of these tests are JSON strings, rather than rows as BigQuery sends them
+  implicit val rowReader: BigQueryRootJsonReader[String] = new BigQueryRootJsonReader[String] {
+    override def read(in: JsonReader): String = in.readString(null)
   }
+
+  private val responseCodec: JsonValueCodec[QueryResponse[String]] = JsonCodecMaker.make
+
+  private def json(response: QueryResponse[String]): String = writeToString(response)(responseCodec)
 
   implicit val settings: GoogleSettings = GoogleSettings().copy(credentials = NoCredentials(""))
 
   val jobId = "jobId"
   val pageToken = "pageToken"
 
-  val incompleteQuery = QueryResponse[JsValue](
+  val incompleteQuery = QueryResponse[String](
     None,
     JobReference(Some(settings.projectId), Some(jobId), None),
     None,
@@ -67,24 +73,22 @@ class BigQueryQueriesSpec
     None,
     None)
 
-  val completeQuery = incompleteQuery.copy[JsValue](
+  val completeQuery = incompleteQuery.copy[String](
     jobComplete = true,
-    rows = Some(JsString("firstPage") :: Nil))
+    rows = Some("firstPage" :: Nil))
 
-  val completeQueryWith2ndPage = completeQuery.copy[JsValue](
+  val completeQueryWith2ndPage = completeQuery.copy[String](
     pageToken = Some(pageToken))
 
-  val query2ndPage = completeQuery.copy[JsValue](
-    rows = Some(JsString("secondPage") :: Nil))
+  val query2ndPage = completeQuery.copy[String](
+    rows = Some("secondPage" :: Nil))
 
-  val completeQueryWithoutJobId = completeQuery.copy[JsValue](
+  val completeQueryWithoutJobId = completeQuery.copy[String](
     jobReference = JobReference(None, None, None))
 
   "BigQueryQueries" should {
 
     "get query results" when {
-      import DefaultJsonProtocol._
-
       "completes immediately and has one page" in {
 
         hoverfly.reset()
@@ -94,12 +98,12 @@ class BigQueryQueriesSpec
               .post(BigQueryEndpoints.queries(settings.projectId).path.toString)
               .queryParam("prettyPrint", "false")
               .anyBody()
-              .willReturn(success(completeQuery.toJson.compactPrint, "application/json"))))
+              .willReturn(success(json(completeQuery), "application/json"))))
 
-        query[JsValue]("SQL")
+        query[String]("SQL")
           .addAttributes(GoogleAttributes.settings(settings))
-          .runWith(Sink.seq[JsValue])
-          .map(_ shouldEqual Seq(JsString("firstPage")))
+          .runWith(Sink.seq[String])
+          .map(_ shouldEqual Seq("firstPage"))
       }
 
       "completes immediately and has two pages" in {
@@ -111,16 +115,16 @@ class BigQueryQueriesSpec
               .post(BigQueryEndpoints.queries(settings.projectId).path.toString)
               .queryParam("prettyPrint", "false")
               .anyBody()
-              .willReturn(success(completeQueryWith2ndPage.toJson.compactPrint, "application/json"))
+              .willReturn(success(json(completeQueryWith2ndPage), "application/json"))
               .get(BigQueryEndpoints.query(settings.projectId, jobId).path.toString)
               .queryParam("pageToken", pageToken)
               .queryParam("prettyPrint", "false")
-              .willReturn(success(query2ndPage.toJson.toString, "application/json"))))
+              .willReturn(success(json(query2ndPage), "application/json"))))
 
-        query[JsValue]("SQL")
+        query[String]("SQL")
           .addAttributes(GoogleAttributes.settings(settings))
-          .runWith(Sink.seq[JsValue])
-          .map(_ shouldEqual Seq(JsString("firstPage"), JsString("secondPage")))
+          .runWith(Sink.seq[String])
+          .map(_ shouldEqual Seq("firstPage", "secondPage"))
       }
 
       "completes on 2nd attempt and has one page" in {
@@ -132,15 +136,15 @@ class BigQueryQueriesSpec
               .post(BigQueryEndpoints.queries(settings.projectId).path.toString)
               .queryParam("prettyPrint", "false")
               .anyBody()
-              .willReturn(success(incompleteQuery.toJson.compactPrint, "application/json"))
+              .willReturn(success(json(incompleteQuery), "application/json"))
               .get(BigQueryEndpoints.query(settings.projectId, jobId).path.toString)
               .queryParam("prettyPrint", "false")
-              .willReturn(success(completeQuery.toJson.toString, "application/json"))))
+              .willReturn(success(json(completeQuery), "application/json"))))
 
-        query[JsValue]("SQL")
+        query[String]("SQL")
           .addAttributes(GoogleAttributes.settings(settings))
-          .runWith(Sink.seq[JsValue])
-          .map(_ shouldEqual Seq(JsString("firstPage")))
+          .runWith(Sink.seq[String])
+          .map(_ shouldEqual Seq("firstPage"))
       }
 
       "completes on 2nd attempt and has two pages" in {
@@ -152,19 +156,19 @@ class BigQueryQueriesSpec
               .post(BigQueryEndpoints.queries(settings.projectId).path.toString)
               .queryParam("prettyPrint", "false")
               .anyBody()
-              .willReturn(success(incompleteQuery.toJson.compactPrint, "application/json"))
+              .willReturn(success(json(incompleteQuery), "application/json"))
               .get(BigQueryEndpoints.query(settings.projectId, jobId).path.toString)
               .queryParam("prettyPrint", "false")
-              .willReturn(success(completeQueryWith2ndPage.toJson.toString, "application/json"))
+              .willReturn(success(json(completeQueryWith2ndPage), "application/json"))
               .get(BigQueryEndpoints.query(settings.projectId, jobId).path.toString)
               .queryParam("pageToken", pageToken)
               .queryParam("prettyPrint", "false")
-              .willReturn(success(query2ndPage.toJson.toString, "application/json"))))
+              .willReturn(success(json(query2ndPage), "application/json"))))
 
-        query[JsValue]("SQL")
+        query[String]("SQL")
           .addAttributes(GoogleAttributes.settings(settings))
-          .runWith(Sink.seq[JsValue])
-          .map(_ shouldEqual Seq(JsString("firstPage"), JsString("secondPage")))
+          .runWith(Sink.seq[String])
+          .map(_ shouldEqual Seq("firstPage", "secondPage"))
       }
 
       "completes immediately without job id" in {
@@ -176,12 +180,12 @@ class BigQueryQueriesSpec
               .post(BigQueryEndpoints.queries(settings.projectId).path.toString)
               .queryParam("prettyPrint", "false")
               .anyBody()
-              .willReturn(success(completeQueryWithoutJobId.toJson.compactPrint, "application/json"))))
+              .willReturn(success(json(completeQueryWithoutJobId), "application/json"))))
 
-        query[JsValue]("SQL")
+        query[String]("SQL")
           .addAttributes(GoogleAttributes.settings(settings))
-          .runWith(Sink.seq[JsValue])
-          .map(_ shouldEqual Seq(JsString("firstPage")))
+          .runWith(Sink.seq[String])
+          .map(_ shouldEqual Seq("firstPage"))
       }
 
     }
@@ -192,9 +196,9 @@ class BigQueryQueriesSpec
 
         class BrokenParserException extends Exception
 
-        implicit object brokenFormat extends JsonFormat[JsValue] {
-          override def write(obj: JsValue): JsValue = obj
-          override def read(json: JsValue): JsValue = throw new BrokenParserException
+        // shadows the reader of the spec
+        implicit val rowReader: BigQueryRootJsonReader[String] = new BigQueryRootJsonReader[String] {
+          override def read(in: JsonReader): String = throw new BrokenParserException
         }
 
         hoverfly.reset()
@@ -204,12 +208,12 @@ class BigQueryQueriesSpec
               .post(BigQueryEndpoints.queries(settings.projectId).path.toString)
               .queryParam("prettyPrint", "false")
               .anyBody()
-              .willReturn(success(completeQuery.toJson.compactPrint, "application/json"))))
+              .willReturn(success(json(completeQuery), "application/json"))))
 
         recoverToSucceededIf[BrokenParserException] {
-          query[JsValue]("SQL")
+          query[String]("SQL")
             .addAttributes(GoogleAttributes.settings(settings))
-            .runWith(Sink.seq[JsValue])
+            .runWith(Sink.seq[String])
         }
       }
     }

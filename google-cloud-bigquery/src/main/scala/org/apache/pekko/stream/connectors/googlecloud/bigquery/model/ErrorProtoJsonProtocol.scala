@@ -13,10 +13,9 @@
 
 package org.apache.pekko.stream.connectors.googlecloud.bigquery.model
 
-import org.apache.pekko
-import pekko.stream.connectors.googlecloud.bigquery.scaladsl.spray.BigQueryRestJsonProtocol._
 import com.fasterxml.jackson.annotation.{ JsonCreator, JsonProperty }
-import spray.json.JsonFormat
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
+import com.github.plokhotnyuk.jsoniter_scala.macros.{ CodecMakerConfig, JsonCodecMaker }
 
 import java.util
 
@@ -75,5 +74,6 @@ object ErrorProto {
   def create(reason: util.Optional[String], location: util.Optional[String], message: util.Optional[String]) =
     ErrorProto(reason.toScala, location.toScala, message.toScala)
 
-  implicit val format: JsonFormat[ErrorProto] = jsonFormat3(apply)
+  implicit val format: JsonValueCodec[ErrorProto] =
+    JsonCodecMaker.make(CodecMakerConfig.withTransientEmpty(false).withRequireCollectionFields(true))
 }

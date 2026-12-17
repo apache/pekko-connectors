@@ -137,10 +137,7 @@ private[elasticsearch] final class ElasticsearchSimpleFlowStage[T, C](
       inflight = false
       val (messages, resultsPassthrough, response) = args
 
-      if (log.isDebugEnabled) {
-        import spray.json._
-        log.debug("response {}", response.parseJson.prettyPrint)
-      }
+      log.debug("response {}", response)
       val messageResults = restApi.toWriteResults(messages, response)
 
       if (log.isErrorEnabled) {

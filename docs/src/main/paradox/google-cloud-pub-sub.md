@@ -35,9 +35,6 @@ This connector communicates to Pub/Sub via HTTP requests (i.e. `https://pubsub.g
   group3=org.apache.pekko
   artifact3=pekko-http_$scala.binary.version$
   version3=PekkoHttpVersion
-  group4=org.apache.pekko
-  artifact4=pekko-http-spray-json_$scala.binary.version$
-  version4=PekkoHttpVersion
 }
 
 The table below shows direct dependencies of this module and the second tab shows all libraries it depends on transitively.

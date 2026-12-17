@@ -17,7 +17,7 @@ import org.apache.pekko
 import pekko.stream.connectors.elasticsearch._
 import pekko.stream.scaladsl.{ Keep, Sink }
 import pekko.{ Done, NotUsed }
-import spray.json.JsonWriter
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 
 import scala.concurrent.Future
 
@@ -30,7 +30,7 @@ object ElasticsearchSink {
    * Create a sink to update Elasticsearch with [[pekko.stream.connectors.elasticsearch.WriteMessage WriteMessage]]s containing type `T`.
    */
   def create[T](elasticsearchParams: ElasticsearchParams, settings: WriteSettingsBase[?, ?])(
-      implicit sprayJsonWriter: JsonWriter[T]): Sink[WriteMessage[T, NotUsed], Future[Done]] =
+      implicit codec: JsonValueCodec[T]): Sink[WriteMessage[T, NotUsed], Future[Done]] =
     ElasticsearchFlow.create[T](elasticsearchParams, settings).toMat(Sink.ignore)(Keep.right)
 
 }
