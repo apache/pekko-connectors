@@ -18,7 +18,7 @@ object Dependencies {
 
   val Scala212 = "2.12.21"
   val Scala213 = "2.13.18" // update even in link-validator.conf
-  val Scala3 = "3.3.7"
+  val Scala3 = "3.3.9"
   val ScalaVersions = Seq(Scala213, Scala212, Scala3)
 
   val PekkoVersion = PekkoCoreDependency.version
