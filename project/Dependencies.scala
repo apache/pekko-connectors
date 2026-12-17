@@ -24,30 +24,30 @@ object Dependencies {
   val PekkoVersion = PekkoCoreDependency.version
   val PekkoBinaryVersion = PekkoCoreDependency.default.link
 
-  val InfluxDBJavaVersion = "2.23"
+  val InfluxDBJavaVersion = "2.25"
 
-  val AvroVersion = "1.11.4"
+  val AvroVersion = "1.11.5"
 
   val AwsSdk2Version = "2.42.2"
 
-  val NettyVersion = "4.2.10.Final"
+  val NettyVersion = "4.2.22.Final"
 
   // Sync with plugins.sbt
   val PekkoGrpcBinaryVersion = "1.1"
   val PekkoHttpVersion = PekkoHttpDependency.version
   val PekkoStreamsCirceVersion = "1.1.0"
   val PekkoHttpBinaryVersion = PekkoHttpDependency.default.link
-  val ScalaTestVersion = "3.2.19"
+  val ScalaTestVersion = "3.2.20"
   val TestContainersScalaTestVersion = "0.44.1"
   val mockitoVersion = "4.11.0" // check even https://github.com/scalatest/scalatestplus-mockito/releases
   val protobufJavaVersion = "3.25.9"
   val hoverflyVersion = "0.19.1"
-  val scalaCheckVersion = "1.19.0"
+  val scalaCheckVersion = "1.20.0"
 
   // Legacy versions support Slf4J v1 for compatibility with older libs
-  val Slf4jVersion = "2.0.17"
+  val Slf4jVersion = "2.0.20"
   val Slf4jLegacyVersion = "1.7.36"
-  val LogbackVersion = "1.3.15"
+  val LogbackVersion = "1.3.16"
   val LogbackLegacyVersion = "1.2.13"
 
   /**
@@ -59,17 +59,17 @@ object Dependencies {
   private def scalaTestPlusScalaCheckVersion(version: String) =
     version.split('.').take(2).mkString("-")
 
-  val scalaTestScalaCheckArtifact = "scalacheck-1-18"
+  val scalaTestScalaCheckArtifact = "scalacheck-1-19"
   val scalaTestScalaCheckVersion = s"$ScalaTestVersion.0"
   val scalaTestMockitoVersion = "3.2.18.0"
 
   val CouchbaseVersion = "2.7.23"
-  val Couchbase3Version = "3.6.0"
+  val Couchbase3Version = "3.13.2"
   val CouchbaseVersionForDocs = "2.7"
 
   val GoogleAuthVersion = "1.60.0"
-  val JwtScalaVersion = "11.0.3"
-  val Log4jVersion = "2.25.3"
+  val JwtScalaVersion = "11.0.4"
+  val Log4jVersion = "2.26.1"
 
   // Releases https://github.com/FasterXML/jackson-databind/releases
   // CVE issues https://github.com/FasterXML/jackson-databind/issues?utf8=%E2%9C%93&q=+label%3ACVE
@@ -102,9 +102,9 @@ object Dependencies {
     "com.fasterxml.jackson.core" % "jackson-core" % JacksonVersion % Test,
     "com.fasterxml.jackson.core" % "jackson-annotations" % JacksonAnnotationsVersion % Test,
     "com.fasterxml.jackson.core" % "jackson-databind" % JacksonVersion % Test,
-    "commons-io" % "commons-io" % "2.20.0" % Test,
+    "commons-io" % "commons-io" % "2.22.0" % Test,
     "commons-fileupload" % "commons-fileupload" % "1.6.0" % Test,
-    "com.jayway.jsonpath" % "json-path" % "2.9.0" % Test)
+    "com.jayway.jsonpath" % "json-path" % "2.10.0" % Test)
 
   val CommonSettings = Seq(
     // These libraries are added to all modules via the `Common` AutoPlugin
@@ -113,7 +113,7 @@ object Dependencies {
 
   val testkit = Seq(
     libraryDependencies := Seq(
-      "org.scala-lang.modules" %% "scala-collection-compat" % "2.10.0",
+      "org.scala-lang.modules" %% "scala-collection-compat" % "2.14.0",
       "org.apache.pekko" %% "pekko-stream" % PekkoVersion,
       "org.apache.pekko" %% "pekko-stream-testkit" % PekkoVersion,
       "org.apache.pekko" %% "pekko-slf4j" % PekkoVersion,
@@ -131,7 +131,7 @@ object Dependencies {
 
   val Amqp = Seq(
     libraryDependencies ++= Seq(
-      "com.rabbitmq" % "amqp-client" % "5.29.0",
+      "com.rabbitmq" % "amqp-client" % "5.38.0",
       "org.scalatestplus" %% scalaTestScalaCheckArtifact % scalaTestScalaCheckVersion % Test) ++ Mockito)
 
   val AwsSpiPekkoHttp = Seq(
@@ -168,7 +168,7 @@ object Dependencies {
       "com.microsoft.azure" % "azure-storage" % "8.6.6"))
 
   val CassandraVersionInDocs = "4.0"
-  val CassandraDriverVersion = "4.19.2"
+  val CassandraDriverVersion = "4.19.4"
   val CassandraDriverVersionInDocs = "4.17"
 
   val Cassandra = Seq(
@@ -220,7 +220,7 @@ object Dependencies {
       "com.google.jimfs" % "jimfs" % "1.3.2" % Test))
 
   val avro4sVersion: Def.Initialize[String] = Def.setting {
-    if (Common.isScala3.value) "5.0.9" else "4.1.1"
+    if (Common.isScala3.value) "5.0.15" else "4.1.2"
   }
 
   val AvroParquet = Seq(
@@ -231,18 +231,18 @@ object Dependencies {
       ("org.apache.hadoop" % "hadoop-common" % "3.3.6" % Test).exclude("log4j", "log4j"),
       "com.sksamuel.avro4s" %% "avro4s-core" % avro4sVersion.value % Test,
       "org.scalacheck" %% "scalacheck" % scalaCheckVersion % Test,
-      "org.specs2" %% "specs2-core" % "4.21.0" % Test,
+      "org.specs2" %% "specs2-core" % "4.23.0" % Test,
       "org.slf4j" % "slf4j-api" % Slf4jVersion % Test,
       "org.slf4j" % "log4j-over-slf4j" % Slf4jVersion % Test))
 
   val Ftp = Seq(
     libraryDependencies ++= Seq(
-      "commons-net" % "commons-net" % "3.12.0",
-      "com.hierynomus" % "sshj" % "0.40.0",
+      "commons-net" % "commons-net" % "3.13.0",
+      "com.hierynomus" % "sshj" % "0.50.0",
       "org.slf4j" % "slf4j-api" % Slf4jVersion % Test,
       "ch.qos.logback" % "logback-classic" % LogbackVersion % Test) ++ Mockito)
 
-  val GeodeVersion = "1.15.1"
+  val GeodeVersion = "1.15.6"
   val GeodeVersionForDocs = "115"
 
   val Geode = Seq(
@@ -252,7 +252,7 @@ object Dependencies {
       Seq(
         "com.fasterxml.jackson.datatype" % "jackson-datatype-joda" % JacksonVersion,
         "com.fasterxml.jackson.datatype" % "jackson-datatype-jsr310" % JacksonVersion,
-        "org.apache.logging.log4j" % "log4j-to-slf4j" % "2.25.1" % Test,
+        "org.apache.logging.log4j" % "log4j-to-slf4j" % Log4jVersion % Test,
         "org.slf4j" % "slf4j-api" % Slf4jVersion % Test,
         "ch.qos.logback" % "logback-classic" % LogbackVersion % Test) ++ JacksonDatabindDependencies ++
       (if (isScala3.value)
@@ -380,7 +380,7 @@ object Dependencies {
     Seq(
       libraryDependencies ++= Seq(
         "jakarta.jms" % "jakarta.jms-api" % "3.0.0" % Provided,
-        "com.ibm.mq" % "com.ibm.mq.jakarta.client" % "9.4.3.1" % Test,
+        "com.ibm.mq" % "com.ibm.mq.jakarta.client" % "9.4.5.1" % Test,
         "org.apache.activemq" % "artemis-server" % artemisVersion % Test,
         "org.apache.activemq" % "artemis-jakarta-client" % artemisVersion % Test,
         "org.apache.activemq" % "artemis-junit" % artemisVersion % Test,
@@ -390,7 +390,7 @@ object Dependencies {
   val Jms = Seq(
     libraryDependencies ++= Seq(
       "javax.jms" % "javax.jms-api" % "2.0.1" % Provided,
-      "com.ibm.mq" % "com.ibm.mq.allclient" % "9.4.3.1" % Test,
+      "com.ibm.mq" % "com.ibm.mq.allclient" % "9.4.5.1" % Test,
       "org.apache.activemq" % "activemq-broker" % "5.16.8" % Test,
       "org.apache.activemq" % "activemq-client" % "5.16.8" % Test,
       "io.github.sullis" %% "jms-testkit" % "1.0.4" % Test,
@@ -412,7 +412,7 @@ object Dependencies {
       "org.slf4j" % "slf4j-api" % Slf4jVersion % Test,
       "ch.qos.logback" % "logback-classic" % LogbackVersion % Test) ++ Mockito)
 
-  val KuduVersion = "1.18.1"
+  val KuduVersion = "1.18.3"
   val Kudu = Seq(
     libraryDependencies ++= Seq(
       "org.apache.kudu" % "kudu-client" % KuduVersion,
@@ -422,7 +422,7 @@ object Dependencies {
   val MongoDb = Seq(
     crossScalaVersions -= Scala3,
     libraryDependencies ++= Seq(
-      "org.mongodb.scala" %% "mongo-scala-driver" % "5.5.1"))
+      "org.mongodb.scala" %% "mongo-scala-driver" % "5.17.0"))
 
   val Mqtt = Seq(
     libraryDependencies ++= Seq(
@@ -441,9 +441,9 @@ object Dependencies {
 
   val OrientDB = Seq(
     libraryDependencies ++= JacksonDatabindDependencies ++ Seq(
-      ("com.orientechnologies" % "orientdb-graphdb" % "3.2.44")
+      ("com.orientechnologies" % "orientdb-graphdb" % "3.2.59")
         .exclude("com.tinkerpop.blueprints", "blueprints-core"),
-      "com.orientechnologies" % "orientdb-object" % "3.2.44"))
+      "com.orientechnologies" % "orientdb-object" % "3.2.59"))
 
   val PravegaVersion = "0.13.0"
   val PravegaVersionForDocs = "latest"
@@ -546,6 +546,6 @@ object Dependencies {
 
   val Xml = Seq(
     libraryDependencies ++= Seq(
-      "com.fasterxml" % "aalto-xml" % "1.3.3"))
+      "com.fasterxml" % "aalto-xml" % "1.4.0"))
 
 }
