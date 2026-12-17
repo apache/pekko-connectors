@@ -19,7 +19,8 @@ package org.apache.pekko.stream.connectors.awsspi.s3;
 
 import org.apache.pekko.actor.ActorSystem;
 import org.apache.pekko.stream.connectors.awsspi.PekkoHttpAsyncHttpService;
-import org.junit.Rule;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.testcontainers.containers.GenericContainer;
 import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
@@ -48,10 +49,19 @@ public class S3Test {
   private static final String AB = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
   private static SecureRandom rnd = new SecureRandom();
 
-  @Rule
   @SuppressWarnings("rawtypes")
   public GenericContainer<?> s3mock =
       new GenericContainer("adobe/s3mock:2.17.0").withExposedPorts(9090);
+
+  @Before
+  public void startContainer() {
+    s3mock.start();
+  }
+
+  @After
+  public void stopContainer() {
+    s3mock.stop();
+  }
 
   @Test
   public void testS3() throws Exception {
