@@ -477,7 +477,7 @@ object Dependencies {
     wireMockDependencies)
 
   val SpringWeb = {
-    val SpringVersion = "7.1.0"
+    val SpringVersion = "7.1.1"
     val SpringBootVersion = "4.2.0"
     Seq(
       libraryDependencies ++= Seq(
