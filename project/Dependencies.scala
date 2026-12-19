@@ -45,7 +45,7 @@ object Dependencies {
   val HadoopVersion = "3.4.3"
 
   val Slf4jVersion = "2.0.20"
-  val LogbackVersion = "1.6.8"
+  val LogbackVersion = "1.6.10"
 
   /**
    * Calculates the scalatest version in a format that is used for `org.scalatestplus` scalacheck artifacts
