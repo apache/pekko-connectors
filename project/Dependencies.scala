@@ -478,7 +478,7 @@ object Dependencies {
 
   val SpringWeb = {
     val SpringVersion = "7.1.1"
-    val SpringBootVersion = "4.2.0"
+    val SpringBootVersion = "4.2.1"
     Seq(
       libraryDependencies ++= Seq(
         "org.springframework" % "spring-core" % SpringVersion,
