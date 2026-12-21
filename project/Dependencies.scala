@@ -141,6 +141,7 @@ object Dependencies {
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
       ("software.amazon.awssdk" % "lambda" % AwsSdk2Version).excludeAll(
         ExclusionRule("software.amazon.awssdk", "apache-client"),
+        ExclusionRule("software.amazon.awssdk", "apache5-client"),
         ExclusionRule("software.amazon.awssdk", "netty-nio-client"))) ++ Mockito)
 
   val AzureStorageQueue = Seq(
@@ -187,6 +188,7 @@ object Dependencies {
     libraryDependencies ++= Seq(
       ("software.amazon.awssdk" % "dynamodb" % AwsSdk2Version).excludeAll(
         ExclusionRule("software.amazon.awssdk", "apache-client"),
+        ExclusionRule("software.amazon.awssdk", "apache5-client"),
         ExclusionRule("software.amazon.awssdk", "netty-nio-client")),
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion))
 
@@ -408,6 +410,7 @@ object Dependencies {
       "software.amazon.kinesis" % "amazon-kinesis-client" % "3.6.0").map(
       _.excludeAll(
         ExclusionRule("software.amazon.awssdk", "apache-client"),
+        ExclusionRule("software.amazon.awssdk", "apache5-client"),
         ExclusionRule("software.amazon.awssdk", "netty-nio-client"),
         // software.amazon.glue:schema-registry-serde hardcodes the Scala 2.12 build of this
         // jar, so it does not follow the Scala version the connector is built for - see #479
@@ -508,6 +511,7 @@ object Dependencies {
     libraryDependencies ++= Seq(
       ("software.amazon.awssdk" % "eventbridge" % AwsSdk2Version).excludeAll(
         ExclusionRule("software.amazon.awssdk", "apache-client"),
+        ExclusionRule("software.amazon.awssdk", "apache5-client"),
         ExclusionRule("software.amazon.awssdk", "netty-nio-client")),
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion) ++ Mockito)
 
@@ -515,6 +519,7 @@ object Dependencies {
     libraryDependencies ++= Seq(
       ("software.amazon.awssdk" % "sns" % AwsSdk2Version).excludeAll(
         ExclusionRule("software.amazon.awssdk", "apache-client"),
+        ExclusionRule("software.amazon.awssdk", "apache5-client"),
         ExclusionRule("software.amazon.awssdk", "netty-nio-client")),
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion) ++ Mockito)
 
@@ -534,6 +539,7 @@ object Dependencies {
     libraryDependencies ++= Seq(
       ("software.amazon.awssdk" % "sqs" % AwsSdk2Version).excludeAll(
         ExclusionRule("software.amazon.awssdk", "apache-client"),
+        ExclusionRule("software.amazon.awssdk", "apache5-client"),
         ExclusionRule("software.amazon.awssdk", "netty-nio-client")),
       "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
       "org.mockito" % "mockito-core" % mockitoVersion % Test) ++ Mockito)
