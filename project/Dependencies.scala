@@ -66,7 +66,7 @@ object Dependencies {
   val CouchbaseVersionForDocs = "2.7"
 
   val GoogleAuthVersion = "1.61.0"
-  val JwtScalaVersion = "12.0.1"
+  val JwtScalaVersion = "12.1.0"
   val Log4jVersion = "2.26.1"
 
   // Releases https://github.com/FasterXML/jackson-databind/releases

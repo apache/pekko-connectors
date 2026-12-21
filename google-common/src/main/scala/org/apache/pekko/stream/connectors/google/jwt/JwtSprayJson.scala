@@ -89,6 +89,12 @@ private[google] class JwtSprayJson private (defaultClock: Clock)
   override def parseJwkSet(json: String): JwkSet =
     throw new UnsupportedOperationException("parseJwkSet is not supported")
 
+  override def formatJwk(jwk: Jwk, options: JwkFormatOptions): String =
+    throw new UnsupportedOperationException("formatJwk is not supported")
+
+  override def formatJwkSet(keys: JwkSet, options: JwkFormatOptions): String =
+    throw new UnsupportedOperationException("formatJwkSet is not supported")
+
   private def safeRead[A: JsonReader](js: JsValue) =
     safeReader[A].read(js).fold(_ => None, a => Option(a))
 
