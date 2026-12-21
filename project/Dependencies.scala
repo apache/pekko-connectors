@@ -505,7 +505,7 @@ object Dependencies {
       "com.typesafe.slick" %% "slick" % SlickVersion,
       "com.typesafe.slick" %% "slick-hikaricp" % SlickVersion,
       "ch.qos.logback" % "logback-classic" % LogbackVersion % Test,
-      "com.h2database" % "h2" % "2.5.252" % Test))
+      "com.h2database" % "h2" % "2.6.260" % Test))
 
   val Eventbridge = Seq(
     libraryDependencies ++= Seq(
