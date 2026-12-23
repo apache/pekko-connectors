@@ -83,10 +83,10 @@ private[google] class JwtSprayJson private (defaultClock: Clock)
   }
 
   // only used for encoding Google service account tokens, JWK parsing is not needed
-  override def parseJwk(json: String): Jwk =
+  override protected def parseJwkLenient(json: String): Jwk =
     throw new UnsupportedOperationException("parseJwk is not supported")
 
-  override def parseJwkSet(json: String): JwkSet =
+  override protected def parseJwkSetLenient(json: String): JwkSet =
     throw new UnsupportedOperationException("parseJwkSet is not supported")
 
   override def formatJwk(jwk: Jwk, options: JwkFormatOptions): String =
