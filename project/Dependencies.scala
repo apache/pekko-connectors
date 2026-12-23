@@ -378,7 +378,7 @@ object Dependencies {
       "org.influxdb" % "influxdb-java" % InfluxDBJavaVersion))
 
   val JakartaMs = {
-    val artemisVersion = "2.57.0"
+    val artemisVersion = "2.58.0"
     Seq(
       libraryDependencies ++= Seq(
         "jakarta.jms" % "jakarta.jms-api" % "3.1.0" % Provided,
