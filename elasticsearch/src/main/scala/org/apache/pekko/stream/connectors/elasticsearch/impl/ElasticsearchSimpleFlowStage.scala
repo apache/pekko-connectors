@@ -62,7 +62,10 @@ private[elasticsearch] final class ElasticsearchSimpleFlowStage[T, C](
     case other => throw new IllegalArgumentException(s"API version $other is not supported")
   }
 
-  private val baseUri = Uri(settings.connection.baseUrl)
+  private val bulkUri = {
+    val endpoint = if (settings.allowExplicitIndex) Path / "_bulk" else Path / elasticsearchParams.indexName / "_bulk"
+    ElasticsearchApi.resolveUri(Uri(settings.connection.baseUrl), endpoint)
+  }
 
   override def createLogic(inheritedAttributes: Attributes): GraphStageLogic = new StageLogic()
 
@@ -80,7 +83,6 @@ private[elasticsearch] final class ElasticsearchSimpleFlowStage[T, C](
     override def onPull(): Unit = tryPull()
 
     override def onPush(): Unit = {
-      val endpoint = if (settings.allowExplicitIndex) "/_bulk" else s"/${elasticsearchParams.indexName}/_bulk"
       val (messages, resultsPassthrough) = grab(in)
       inflight = true
       val json: String = restApi.toJson(messages)
@@ -88,9 +90,8 @@ private[elasticsearch] final class ElasticsearchSimpleFlowStage[T, C](
       log.debug("Posting data to Elasticsearch: {}", json)
 
       if (json.nonEmpty) {
-        val uri = ElasticsearchApi.resolveUri(baseUri, Path(endpoint))
         val request = HttpRequest(HttpMethods.POST)
-          .withUri(uri)
+          .withUri(bulkUri)
           .withEntity(HttpEntity(NDJsonProtocol.`application/x-ndjson`, json))
           .withHeaders(settings.connection.headers)
 
@@ -107,12 +108,12 @@ private[elasticsearch] final class ElasticsearchSimpleFlowStage[T, C](
               Unmarshal(response.entity).to[String].map { body =>
                 failureHandler.invoke(
                   (resultsPassthrough,
-                    new RuntimeException(s"Request failed for POST $uri, got ${response.status} with body: $body")))
+                    new RuntimeException(s"Request failed for POST $bulkUri, got ${response.status} with body: $body")))
               }
           }
           .recoverWith {
             case cause: Throwable =>
-              failureHandler.invoke((Nil, new RuntimeException(s"Request failed for POST $uri", cause)))
+              failureHandler.invoke((Nil, new RuntimeException(s"Request failed for POST $bulkUri", cause)))
               Future.failed(cause)
           }
       } else {
