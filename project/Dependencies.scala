@@ -34,6 +34,8 @@ object Dependencies {
 
   // Sync with plugins.sbt
   val PekkoGrpcBinaryVersion = "2.0"
+  // EXPERIMENTAL: forces the ScalaPB runtime to match the ScalaPB compiler plugin forced in plugins.sbt
+  val ScalaPBVersion = "1.0.0"
   val PekkoHttpVersion = PekkoHttpDependency.version
   val PekkoHttpBinaryVersion = PekkoHttpDependency.default.link
   val ScalaTestVersion = "3.2.20"
@@ -277,6 +279,7 @@ object Dependencies {
       "org.apache.arrow" % "arrow-vector" % ArrowVersion % "provided",
       "io.grpc" % "grpc-auth" % org.apache.pekko.grpc.gen.BuildInfo.grpcVersion,
       "com.google.protobuf" % "protobuf-java" % protobufJavaVersion % Runtime,
+      "com.thesamet.scalapb" %% "scalapb-runtime" % ScalaPBVersion,
       "org.apache.pekko" %% "pekko-discovery" % PekkoVersion,
       "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
       "org.apache.pekko" %% "pekko-http-core" % PekkoHttpVersion,
@@ -300,6 +303,7 @@ object Dependencies {
       "io.grpc" % "grpc-auth" % org.apache.pekko.grpc.gen.BuildInfo.grpcVersion,
       "com.google.auth" % "google-auth-library-oauth2-http" % GoogleAuthVersion,
       "com.google.protobuf" % "protobuf-java" % protobufJavaVersion % Runtime,
+      "com.thesamet.scalapb" %% "scalapb-runtime" % ScalaPBVersion,
       // pull in Pekko Discovery for our Pekko version
       "org.apache.pekko" %% "pekko-discovery" % PekkoVersion))
 
