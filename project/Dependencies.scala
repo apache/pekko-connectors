@@ -233,7 +233,6 @@ object Dependencies {
       "ch.qos.logback" % "logback-classic" % LogbackVersion % Test) ++ Mockito)
 
   val GeodeVersion = "2.0.4"
-  val GeodeVersionForDocs = "115"
 
   val Geode = Seq(
     libraryDependencies ++= {
