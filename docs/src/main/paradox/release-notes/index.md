@@ -11,6 +11,17 @@
 
 @@toc { depth=1 }
 
+## Unreleased
+
+### Elasticsearch and OpenSearch index names
+
+Search and index-specific bulk requests now encode the index name as one URL path segment.
+If you previously supplied a percent-encoded date-math expression such as `%3Clogs-%7Bnow%2Fd%7D%3E`,
+pass `<logs-{now/d}>` instead. The connector encodes the slash as `%2F`. Keeping the old input sends
+the percent signs literally (as `%25`) and does not select the date-math index. If your index name
+actually contains a percent sign, keep it as written; for example, `logs%61` means the literal name,
+not `logsa`.
+
 @@@ index
 
 * [2.0 Releases](releases-2.0.md)
