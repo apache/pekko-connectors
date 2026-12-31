@@ -1,0 +1,36 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# ScalaPB 1.0.0 generates `values` in enum companions as Seq[Recognized] where ScalaPB 1.0.0-alpha.6
+# generated Seq[<EnumType>]. Only the generic signature changes, the erased method is the same.
+# These classes are collateral from unpacking the google-cloud-pubsub protobuf-src artifact.
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.alts.internal.handshaker.HandshakeProtocol.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.alts.internal.handshaker.NetworkProtocol.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.alts.internal.transport_security_common.SecurityLevel.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.binarylog.v1.binarylog.Address#Type.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.binarylog.v1.binarylog.GrpcLogEntry#EventType.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.binarylog.v1.binarylog.GrpcLogEntry#Logger.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.channelz.v1.channelz.ChannelConnectivityState#State.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.channelz.v1.channelz.ChannelTraceEvent#Severity.values()scala.collection.immutable.Seq")
+ProblemFilters.exclude[IncompatibleSignatureProblem]("io.grpc.health.v1.health.HealthCheckResponse#ServingStatus.values()scala.collection.immutable.Seq")
+
+# Scala 3 only: ScalaPB 1.0.0 no longer generates the implicit `<Message>Lens(Lens)` conversion method in
+# message companions and the generated `<Message>Lens` classes no longer extend scalapb.lenses.MessageLens.
+# This is a real binary incompatibility for Scala 3 code that uses the generated lenses. The same change
+# affects the generated com.google.* classes, which are covered by the build-wide com.google.* filter.
+ProblemFilters.exclude[DirectMissingMethodProblem]("io.grpc.*Lens")
+ProblemFilters.exclude[MissingTypesProblem]("io.grpc.*Lens")
