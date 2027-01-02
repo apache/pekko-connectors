@@ -555,6 +555,6 @@ object Dependencies {
 
   val Xml = Seq(
     libraryDependencies ++= Seq(
-      "com.fasterxml" % "aalto-xml" % "1.4.0"))
+      "com.fasterxml" % "aalto-xml" % "1.5.0"))
 
 }
